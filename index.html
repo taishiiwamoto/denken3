@@ -324,6 +324,25 @@ sup{font-size:.72em}
   <div class="card">
     <h2>学習履歴の保存・引き継ぎ</h2>
     <div class="syncstate" id="syncState">読み込み中…</div>
+    <div id="gsBox" style="margin-top:10px">
+      <div id="gsOff">
+        <div class="legend" style="margin:0 0 8px">PC・スマホ・会社のPCで同じ記録を使うための設定です。解くたびに自動で保存・共有されます。</div>
+        <button class="btn sm" id="gsStart">この端末で同期を始める（1台目）</button>
+        <div class="legend" style="margin:10px 0 6px">2台目以降は、1台目に出る合言葉を入れてください。</div>
+        <input id="gsKeyIn" placeholder="合言葉（例：dk-abcd-efgh-jkmn-pqrs）" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%;box-sizing:border-box;background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:16px">
+        <button class="btn sec sm" id="gsJoin" style="margin-top:8px">この合言葉でつなぐ</button>
+      </div>
+      <div id="gsOn" class="hide">
+        <div class="stat"><span>合言葉</span><span><b id="gsKeyShow" style="font-family:monospace;letter-spacing:.5px">••••</b></span></div>
+        <div class="row" style="margin-top:8px">
+          <button class="btn sec sm" id="gsCopy">合言葉をコピー</button>
+          <button class="btn sec sm" id="gsNow">今すぐ同期</button>
+        </div>
+        <button class="btn sec sm danger" id="gsStop" style="margin-top:8px;opacity:.8">この端末の同期をやめる</button>
+        <div class="legend">合言葉は他の端末で同期をつなぐときだけ使います。人には教えないでください。</div>
+      </div>
+    </div>
+    <div class="legend" style="margin-top:14px">手動で移すとき（予備）</div>
     <div class="row" style="margin-top:10px">
       <button class="btn sec sm" id="btnExportFile">📤 ファイルで書き出す</button>
       <button class="btn sec sm" id="btnImportFile">📥 ファイルから取り込む</button>
@@ -339,7 +358,7 @@ sup{font-size:.72em}
       <button class="btn sec sm" id="btnImportGo" style="margin-top:8px">この内容を取り込む</button>
       <div class="legend">今の記録は消えません。両方が合わさります。</div>
     </div>
-    <div class="legend">履歴はブラウザごとに保存されます。端末を替えるときは、先に書き出しておくと安心です。</div>
+    <div class="legend">同期をつないでいない端末では、履歴はそのブラウザの中だけに保存されます。</div>
   </div>
 
   <div class="card">
@@ -1189,12 +1208,92 @@ function updPark(){ const p=ALL_Q.filter(q=>isPark(q.id)).length, m=ALL_Q.filter
 { const _rh2=renderHome; renderHome=function(){ _rh2(); try{updPark();}catch(e){} }; }
 updPark();
 (function(){ const c=$('inRecent'); if(!c) return; c.checked=planRecent(); c.onchange=()=>{ try{ localStorage.setItem('denken3_recent', c.checked?'1':'0'); }catch(e){} renderHome(); }; })();
-/* ===== このブラウザに保存（ログイン不要） ===== */
-(function(){
-  const el=document.getElementById('syncState');
-  if(el){ el.textContent='このブラウザに自動保存しています。別の端末に移すときは「ファイルで書き出す」→移した先で「ファイルから取り込む」（またはコードをコピー→貼り付け）。'; el.className='syncstate ok'; }
-  const h=document.getElementById('hdrSync'); if(h) h.textContent='\u{1F4BE} この端末に保存';
-})();
+/* ===== Google 経由の自動同期（ログイン不要・合言葉方式） ===== */
+const GS_URL='https://script.google.com/macros/s/AKfycbyS_m7blVNljFwMC46PxLktew_vaKOwF4gKWksPIBx19xp2DsuDQvQTIxQ9T1BtzpQAnQ/exec';
+const GS_KEY='denken3_synckey';
+const gsKey=()=>{ try{ return localStorage.getItem(GS_KEY)||''; }catch(e){ return ''; } };
+let gsBusy=false, gsAgain=false, gsTimer=null, gsLast=0, gsDirty=false;
+function gsBadge(text,kind){
+  const el=$('syncState'); if(el){ el.textContent=text; el.className='syncstate '+(kind||''); }
+  const h=$('hdrSync'); if(h) h.textContent = !gsKey() ? '\u{1F4BE} この端末に保存' : (kind==='ok' ? '☁ 同期済み' : (kind==='warn' ? '⚠ 未同期（端末には保存済み）' : '☁ 同期中…'));
+}
+function gsUI(){
+  const on=!!gsKey();
+  $('gsOff').classList.toggle('hide',on); $('gsOn').classList.toggle('hide',!on);
+  if(on){ const k=gsKey(); $('gsKeyShow').textContent=k.slice(0,7)+'…'+k.slice(-4); }
+  else gsBadge('この端末だけに保存しています。下の「同期を始める」か合言葉の入力で、他の端末と自動で共有できます。','');
+}
+function gsNewKey(){
+  const A='abcdefghjkmnpqrstuvwxyz23456789', u=new Uint8Array(16); crypto.getRandomValues(u);
+  let s=''; for(let i=0;i<16;i++){ if(i&&i%4===0) s+='-'; s+=A[u[i]%A.length]; } return 'dk-'+s;
+}
+async function gsCall(op,extra,key){
+  const body=JSON.stringify(Object.assign({op:op,k:key||gsKey()},extra||{}));
+  const r=await fetch(GS_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:body,redirect:'follow',cache:'no-store'});
+  if(!r.ok) throw new Error('http '+r.status);
+  return await r.json();
+}
+async function gsPullMerge(key){
+  const r=await gsCall('get',null,key);
+  if(!r.ok) throw new Error(r.err||'ng');
+  if(r.data){ const o=await readAny(r.data); if(o&&typeof o==='object') S=mergeStates(S,o); }
+  return r;
+}
+async function gsSync(){
+  if(!gsKey()) return;
+  if(gsBusy){ gsAgain=true; return; }
+  gsBusy=true; gsDirty=false; gsBadge('同期しています…','');
+  try{
+    await gsPullMerge();
+    saveLocal(); try{ renderHome(); }catch(e){}
+    const code=await makeCode();
+    const w=await gsCall('put',{data:code});
+    if(!w.ok) throw new Error(w.err||'ng');
+    gsLast=Date.now();
+    const t=new Date(); gsBadge('同期済み '+t.getHours()+':'+String(t.getMinutes()).padStart(2,'0')+'（PC・スマホで同じ記録です）','ok');
+  }catch(e){
+    gsDirty=true;
+    gsBadge(String(e&&e.message)==='key' ? '合言葉が合いません。設定から入れ直してください。' : '同期できませんでした（この端末には保存済み・つながったら自動で送ります）','warn');
+  }finally{
+    gsBusy=false; if(gsAgain){ gsAgain=false; setTimeout(gsSync,500); }
+  }
+}
+// 解答のたびに save() → ここが呼ばれる（4秒まとめて送る）
+cloudPush=function(){ if(!gsKey()) return; gsDirty=true; clearTimeout(gsTimer); gsTimer=setTimeout(gsSync,4000); };
+document.addEventListener('visibilitychange',()=>{
+  if(!gsKey()) return;
+  if(document.visibilityState==='hidden'){ if(gsDirty){ clearTimeout(gsTimer); gsSync(); } }
+  else if(Date.now()-gsLast>20000){ gsSync(); }
+});
+window.addEventListener('online',()=>{ if(gsKey()&&gsDirty) gsSync(); });
+$('gsStart').onclick=async()=>{
+  const k=gsNewKey(); const btn=$('gsStart'); btn.disabled=true;
+  try{
+    const r=await gsCall('init',null,k);
+    if(!r.ok){ alert(r.err==='exists' ? 'すでに別の端末で同期が始まっています。その端末の設定画面に出ている合言葉を、下の欄に入れてください。' : '始められませんでした（'+r.err+'）'); return; }
+    try{ localStorage.setItem(GS_KEY,k); }catch(e){}
+    gsUI(); await gsSync();
+    alert('同期を始めました。\n合言葉：'+k+'\n\nスマホや会社のPCでは、設定のこの欄に合言葉を入れてください。「合言葉をコピー」でいつでもコピーできます。');
+  }catch(e){ alert('同期先につながりませんでした。ネットにつながっているか確認してください。'); }
+  finally{ btn.disabled=false; }
+};
+$('gsJoin').onclick=async()=>{
+  const k=String($('gsKeyIn').value||'').trim().toLowerCase().replace(/[\s　]/g,'');
+  if(k.length<12){ alert('合言葉を入れてください。'); return; }
+  const btn=$('gsJoin'); btn.disabled=true;
+  try{
+    const before=Object.keys(S.cards).length;
+    await gsPullMerge(k);
+    try{ localStorage.setItem(GS_KEY,k); }catch(e){}
+    $('gsKeyIn').value=''; saveLocal(); gsUI(); await gsSync();
+    alert('つなぎました。この端末の記録と合わせました。\n問題の記録：'+before+'件 → '+Object.keys(S.cards).length+'件');
+  }catch(e){ alert(String(e&&e.message)==='key' ? '合言葉が違います。1台目の設定画面に出ている合言葉を確認してください。' : '同期先につながりませんでした。ネットにつながっているか確認してください。'); }
+  finally{ btn.disabled=false; }
+};
+$('gsCopy').onclick=async()=>{ const k=gsKey(); try{ await navigator.clipboard.writeText(k); alert('合言葉をコピーしました。'); }catch(e){ prompt('合言葉（長押しでコピー）',k); } };
+$('gsNow').onclick=()=>gsSync();
+$('gsStop').onclick=()=>{ if(!confirm('この端末の同期をやめますか？（記録はこの端末に残ります。クラウドの記録も消えません）')) return; try{ localStorage.removeItem(GS_KEY); }catch(e){} gsUI(); };
+gsUI(); if(gsKey()) gsSync();
 </script>
 </body>
 </html>
