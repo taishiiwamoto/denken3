@@ -313,6 +313,9 @@ sup{font-size:.72em}
     <h2>設定</h2>
     <div class="field"><label>試験日</label><input type="date" id="inExam"></div>
     <div class="field"><label>1日の学習時間（分）</label><input type="number" id="inMin" min="10" max="300" step="5"></div>
+    <div class="field"><label>新しい問題の数（平日）</label><select id="inNewW"><option value="0">おまかせ（試験前日までに均等）</option><option value="5">5問</option><option value="10">10問</option><option value="15">15問</option><option value="20">20問</option><option value="25">25問</option><option value="30">30問</option><option value="40">40問</option><option value="50">50問</option></select></div>
+    <div class="field"><label>新しい問題の数（土日）</label><select id="inNewH"><option value="0">おまかせ（試験前日までに均等）</option><option value="5">5問</option><option value="10">10問</option><option value="15">15問</option><option value="20">20問</option><option value="25">25問</option><option value="30">30問</option><option value="40">40問</option><option value="50">50問</option></select></div>
+    <div class="legend" style="margin:-4px 0 10px">できなかった日のぶんは、翌日以降の数を増やさず後ろへずれます。計画画面の「全問に手が付く日」で遅れを確認できます。</div>
     <label class="chkrow"><input type="checkbox" id="inShuf"><span>選択肢の順番を毎回入れ替える（番号の丸暗記を防ぐ）</span></label>
     <div class="field"><label>理論B問題の選択（問17・問18は本番でどちらか一方を解く）</label><select id="inB1718"><option value="both">両方出す</option><option value="17">問17（静電気・磁気）に絞る</option><option value="18">問18（電子回路）に絞る</option></select></div>
     <label class="chkrow"><input type="checkbox" id="inRecent"><span>計画に入れる新しい問題は直近10回（R3以降）だけにする</span></label>
@@ -422,7 +425,7 @@ const FMAP = {}; FORMULAS.forEach(f=>FMAP[f.id]=f);
 
 
 const KEY='denken3_v1';
-const DEFAULTS={examDate:'2027-02-04',minutes:60,gate:true,cards:{},fcards:{},log:{},recent:[],mocks:[],flags:{},updatedAt:0};
+const DEFAULTS={examDate:'2027-02-04',minutes:60,gate:true,newW:15,newH:25,cards:{},fcards:{},log:{},recent:[],mocks:[],flags:{},updatedAt:0};
 let S=load();
 function load(){
   try{ const r=JSON.parse(localStorage.getItem(KEY)); if(r&&typeof r==='object') return Object.assign({},DEFAULTS,r); }catch(e){}
@@ -464,6 +467,9 @@ function mergeStates(a,b){
   out.minutes  = bNewer ? (b.minutes||a.minutes||60) : (a.minutes||b.minutes||60);
   const ga=(a.gate!==undefined?a.gate:true), gb=(b.gate!==undefined?b.gate:true);
   out.gate = bNewer ? gb : ga;
+  out.newW = bNewer ? (b.newW!=null?b.newW:a.newW) : (a.newW!=null?a.newW:b.newW);
+  out.newH = bNewer ? (b.newH!=null?b.newH:a.newH) : (a.newH!=null?a.newH:b.newH);
+  if(out.newW==null) out.newW=DEFAULTS.newW; if(out.newH==null) out.newH=DEFAULTS.newH;
   out.cards  = mergeCards(a.cards||{},  b.cards||{});
   out.fcards = mergeCards(a.fcards||{}, b.fcards||{});
   const lg=Object.assign({},a.log||{});
@@ -581,13 +587,14 @@ function renderHome(){
     if($('c'+k+'New')) $('c'+k+'New').textContent=cnt(qs,fs,'new');
   });
   if($('cNew')) $('cNew').textContent='（残り'+newN+'）';
-  $('inExam').value=S.examDate; $('inMin').value=S.minutes; $('inGate').checked=(S.gate!==false);
+  $('inExam').value=S.examDate; $('inMin').value=S.minutes; $('inGate').checked=(S.gate!==false); $('inNewW').value=String(S.newW||0); $('inNewH').value=String(S.newH||0);
 }
 /* ===== 試験までの計画 ===== */
-function planRecent(){ try{ return localStorage.getItem('denken3_recent')!=='0'; }catch(e){ return true; } }
+function planRecent(){ try{ return localStorage.getItem('denken3_recent2')==='1'; }catch(e){ return false; } }
 // 直近5年分（令和3年度以降）を優先して割り当て、終わったら古い年度へ
 const examYear=q=>{const m=/\((\d{4})\)/.exec(q.exam||'');return m?+m[1]:0;};
 const PRI_Q=QUESTIONS.filter(q=>examYear(q)>=2021);
+let PLAN_INFO={finish:null,short:0};
 function planModel(){
   const d0=today();
   let ex=new Date(S.examDate+'T00:00:00'); if(isNaN(ex)||ex<d0) ex=new Date(d0);
@@ -598,20 +605,39 @@ function planModel(){
   const unseenQ=(planRecent()?PRI_Q:QUESTIONS).filter(q=>qNew(q.id)).length;
   const unseenF=FORMULAS.filter(f=>fNew(f.id)).length;
   const priLeft=PRI_Q.filter(q=>qNew(q.id)).length;
-  const buildN=(unseenQ+unseenF)>0 ? Math.max(1,D-1) : 0;
-  const perQ=buildN?Math.ceil(unseenQ/buildN):0, perF=buildN?Math.ceil(unseenF/buildN):0;
+  // 1日の新しい問題数：設定があれば平日／土日の数で前から詰める。おまかせなら前日までに均等割り
+  const isHol=dt=>dt.getDay()===0||dt.getDay()===6;
+  const fixed=(S.newW||0)>0||(S.newH||0)>0;
+  const autoQ=(unseenQ+unseenF)>0?Math.ceil(unseenQ/Math.max(1,D-1)):0;
+  const qPlan=[]; let rem=unseenQ;
+  for(let i=0;i<D;i++){
+    if(i===D-1&&D>1){ qPlan.push(0); continue; }
+    let quota = fixed ? ((isHol(dates[i])?S.newH:S.newW)||autoQ) : autoQ;
+    const take=Math.min(quota,rem); qPlan.push(take); rem-=take;
+  }
+  let lastB=-1; qPlan.forEach((n,i)=>{ if(n>0) lastB=i; });
+  if(lastB<0 && unseenF>0) lastB=Math.max(0,Math.min(D-2,0));
+  const buildN=(unseenQ+unseenF)>0 ? lastB+1 : 0;
+  const perF=buildN?Math.ceil(unseenF/buildN):0;
+  const subjs=(SUBJ?SUBJ.split(','):['理論','電力','機械','法規']);
+  let mockI=0;
+  PLAN_INFO={finish:lastB>=0?dates[lastB]:null, short:rem};
   return dates.map((dt,i)=>{
+    const perQ=qPlan[i]||0;
     const k=iso(dt), left=D-1-i, isFinal=i>=buildN;
     let kind,label,n;
     if(left===0 && D>1){ kind='review'; label='総ざらい　誤答と公式だけ（新しい問題はなし）'; n=Math.max(20,QUESTIONS.filter(q=>S.cards[q.id]&&S.cards[q.id].lv<3).length); }
-    else if(isFinal){ kind='mock'; label='本番モード 1回（50問・140分）＋誤答の復習'; n=50; }
-    else { kind='build'; label='新しい問題 '+perQ+'問'+(perF?'　＋　公式 '+perF+'枚':'')+'　＋　今日ぶんの復習'; n=perQ+perF; }
+    else if(isFinal){
+      if(isHol(dt)){ const sj=subjs[mockI++%subjs.length]; kind='cbt'; label=sj+' CBT本番演習（90分）＋誤答の見直し'; n=cbtBuild(sj).length; var cbtSubj=sj; }
+      else { kind='review'; label='誤答・後回しの総ざらい（1時間）'; n=30; }
+    }
+    else { kind='build'; label=(perQ?'新しい問題 '+perQ+'問':'')+(perF?(perQ?'　＋　':'')+'公式 '+perF+'枚':'')+'　＋　今日ぶんの復習'; n=perQ+perF; }
     if(kind==='build' && priLeft) label+='（新しい年度から順に）';
     if(i===0){
       const due=QUESTIONS.filter(q=>qDue(q.id)).length+FORMULAS.filter(f=>fDue(f.id)).length;
       if(due){ n+=due; if(kind==='build') label='復習 '+due+'件　＋　新しい問題 '+perQ+'問'+(perF?'　＋　公式 '+perF+'枚':''); }
     }
-    return {date:k,d:dt,i:i,left:left,kind:kind,label:label,n:n,perQ:perQ,perF:perF,done:S.log[k]||0};
+    return {date:k,d:dt,i:i,left:left,kind:kind,label:label,n:n,perQ:perQ,perF:perF,subj:(typeof cbtSubj!=='undefined'?cbtSubj:null),done:S.log[k]||0};
   });
 }
 const WD=['日','月','火','水','木','金','土'];
@@ -626,20 +652,22 @@ function renderPlan(){
   $('planProg').innerHTML='今日の分　<b>'+t.done+'</b> / <b>'+t.n+'</b>';
   const restQ=QUESTIONS.filter(q=>qNew(q.id)).length;
   const priRest=PRI_Q.filter(q=>qNew(q.id)).length;
-  $('planPace').textContent = restQ? '未着手 残り'+restQ+'問' : '全問に一度は触れました';
+  const fin=PLAN_INFO.finish;
+  $('planPace').textContent = restQ? ('未着手 残り'+restQ+'問'+(PLAN_INFO.short>0?'　⚠ このペースだと試験までに'+PLAN_INFO.short+'問残ります（設定で数を増やしてください）':(fin?'　全問に手が付く日：'+(fin.getMonth()+1)+'/'+fin.getDate()+'('+WD[fin.getDay()]+')':''))) : '全問に一度は触れました';
   $('btnPlanGo').textContent = t.done>=t.n ? '今日の分は終わり（もう少しやる）' : '今日の分をはじめる';
   const todayK=iso(today());
   $('planTable').innerHTML='<table class="ptab">'+plan.map(x=>{
     const cls = x.date===todayK?'today':(x.d<today()?'past':'');
     const ok = x.done>=x.n;
     return '<tr class="'+cls+'"><td class="pd">'+(x.d.getMonth()+1)+'/'+x.d.getDate()+'('+WD[x.d.getDay()]+')</td>'
-      +'<td><span class="pk">'+(x.kind==='mock'?'🏁 ':x.kind==='review'?'🔁 ':'')+esc(x.label)+'</span></td>'
+      +'<td><span class="pk">'+(x.kind==='mock'||x.kind==='cbt'?'🏁 ':x.kind==='review'?'🔁 ':'')+esc(x.label)+'</span></td>'
       +'<td class="pn'+(ok?' ok':'')+'">'+(ok?'✓':x.n)+'</td></tr>';
   }).join('')+'</table><div class="legend">毎日この画面を開くたびに、残り日数と未着手の数から割り当てを計算し直します。遅れても翌日以降に自動で振り分かります。</div>';
 }
 function startTodayPlan(){
   const t=planModel()[0];
   if(t.kind==='mock'){ $('btnMock').click(); return; }
+  if(t.kind==='cbt'){ startCBT(t.subj); return; }
   if(t.kind==='review'){
     const q=QUESTIONS.filter(x=>S.cards[x.id]&&S.cards[x.id].lv<3&&!S.cards[x.id].park).map(d=>({t:'q',d}));
     const f=FORMULAS.filter(x=>!S.fcards[x.id]||S.fcards[x.id].lv<3).map(d=>({t:'f',d}));
@@ -662,6 +690,7 @@ function startTodayPlan(){
   start(list,{label:'今日の分'});
 }
 function dailyGoal(){
+  try{ const t=planModel()[0]; if(t&&t.n) return Math.max(10,t.n); }catch(e){}
   const dl=Math.max(1,daysLeft());
   const unseen=QUESTIONS.filter(q=>!S.cards[q.id]).length+FORMULAS.filter(f=>!S.fcards[f.id]).length;
   const due=QUESTIONS.filter(q=>qDue(q.id)).length+FORMULAS.filter(f=>fDue(f.id)).length;
@@ -954,6 +983,7 @@ $('btnSave').onclick=()=>{
   S.examDate=$('inExam').value||S.examDate;
   S.minutes=Math.max(10,Math.min(300,+$('inMin').value||60));
   S.gate=$('inGate').checked;
+  S.newW=+$('inNewW').value||0; S.newH=+$('inNewH').value||0;
   save();renderHome();alert('保存しました。');
 };
 $('btnReset').onclick=()=>{
@@ -1036,12 +1066,12 @@ const n2d=n=>{if(n==null)return null;const t=new Date((n+DAY0)*86400000);return 
 function packState(st){
   const pc=o=>{const r={};for(const k in o){const c=o[k];r[k]=[c.lv||0,d2n(c.due),c.seen||0,c.ok||0,c.ng||0,(c.park?1:0)|(c.memo?2:0)];}return r;};
   return {v:1,e:st.examDate,m:st.minutes,g:st.gate===false?0:1,c:pc(st.cards||{}),f:pc(st.fcards||{}),
-          l:st.log||{},r:(st.recent||[]).slice(-500).map(x=>x?1:0).join(''),k:st.mocks||[],x:st.flags||{},u:st.updatedAt||Date.now()};
+          l:st.log||{},r:(st.recent||[]).slice(-500).map(x=>x?1:0).join(''),k:st.mocks||[],x:st.flags||{},w:st.newW,h:st.newH,u:st.updatedAt||Date.now()};
 }
 function unpackState(p){
   const uc=o=>{const r={};for(const k in o){const a=o[k];r[k]={lv:a[0],due:n2d(a[1]),seen:a[2],ok:a[3],ng:a[4]}; if(a[5]&1) r[k].park=1; if(a[5]&2) r[k].memo=1;}return r;};
   return {examDate:p.e||DEFAULTS.examDate,minutes:p.m||60,gate:p.g!==0,cards:uc(p.c||{}),fcards:uc(p.f||{}),
-          log:p.l||{},flags:p.x||{},recent:String(p.r||'').split('').map(x=>x==='1'),mocks:p.k||[],updatedAt:p.u||0};
+          log:p.l||{},flags:p.x||{},recent:String(p.r||'').split('').map(x=>x==='1'),mocks:p.k||[],newW:(p.w!=null?p.w:DEFAULTS.newW),newH:(p.h!=null?p.h:DEFAULTS.newH),updatedAt:p.u||0};
 }
 const b64u=u8=>{let s='';const CH=0x8000;for(let i=0;i<u8.length;i+=CH)s+=String.fromCharCode.apply(null,u8.subarray(i,i+CH));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');};
 const unb64u=t=>{t=t.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';const b=atob(t);const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;};
@@ -1207,7 +1237,7 @@ $('btnMemo').onclick=()=>{ const l=ALL_Q.filter(q=>S.cards[q.id]&&S.cards[q.id].
 function updPark(){ const p=ALL_Q.filter(q=>isPark(q.id)).length, m=ALL_Q.filter(q=>S.cards[q.id]&&S.cards[q.id].memo).length; $('cPark').textContent=p||''; $('cMemo').textContent=m||''; }
 { const _rh2=renderHome; renderHome=function(){ _rh2(); try{updPark();}catch(e){} }; }
 updPark();
-(function(){ const c=$('inRecent'); if(!c) return; c.checked=planRecent(); c.onchange=()=>{ try{ localStorage.setItem('denken3_recent', c.checked?'1':'0'); }catch(e){} renderHome(); }; })();
+(function(){ const c=$('inRecent'); if(!c) return; c.checked=planRecent(); c.onchange=()=>{ try{ localStorage.setItem('denken3_recent2', c.checked?'1':'0'); }catch(e){} renderHome(); }; })();
 /* ===== Google 経由の自動同期（ログイン不要・合言葉方式） ===== */
 const GS_URL='https://script.google.com/macros/s/AKfycbyS_m7blVNljFwMC46PxLktew_vaKOwF4gKWksPIBx19xp2DsuDQvQTIxQ9T1BtzpQAnQ/exec';
 const GS_KEY='denken3_synckey';
