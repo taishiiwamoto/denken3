@@ -263,6 +263,8 @@ sup{font-size:.72em}
     <div class="bar" id="planBarWrap"><i id="planBar" style="width:0%"></i></div>
     <div class="stat" style="margin-top:6px"><span id="planProg">–</span><span id="planPace"></span></div>
     <button class="btn" id="btnPlanGo" style="margin-top:10px">今日の分をはじめる</button>
+    <div id="revNote" class="legend hide" style="margin-top:8px"></div>
+    <button class="btn sec sm hide" id="btnSpread" style="margin-top:6px">🗂 たまった復習を散らす</button>
     <button class="btn sec sm" id="btnPlanAll" style="margin-top:8px">試験日までの割り当てを見る</button>
     <div id="planTable" class="hide"></div>
   </div>
@@ -325,6 +327,8 @@ sup{font-size:.72em}
     <h2>設定</h2>
     <div class="field"><label>試験日</label><input type="date" id="inExam"></div>
     <div class="field"><label>1日の学習時間（分）</label><input type="number" id="inMin" min="10" max="300" step="5"></div>
+    <div class="field"><label>復習の上限（平日）</label><select id="inRevW"><option value="10">10件</option><option value="15">15件</option><option value="20">20件</option><option value="30">30件</option><option value="40">40件</option><option value="60">60件</option><option value="0">上限なし</option></select></div>
+    <div class="field"><label>復習の上限（土日）</label><select id="inRevH"><option value="20">20件</option><option value="30">30件</option><option value="40">40件</option><option value="60">60件</option><option value="80">80件</option><option value="0">上限なし</option></select></div>
     <div class="field"><label>新しい問題の数（平日）</label><select id="inNewW"><option value="0">おまかせ（試験前日までに均等）</option><option value="5">5問</option><option value="10">10問</option><option value="15">15問</option><option value="20">20問</option><option value="25">25問</option><option value="30">30問</option><option value="40">40問</option><option value="50">50問</option></select></div>
     <div class="field"><label>新しい問題の数（土日）</label><select id="inNewH"><option value="0">おまかせ（試験前日までに均等）</option><option value="5">5問</option><option value="10">10問</option><option value="15">15問</option><option value="20">20問</option><option value="25">25問</option><option value="30">30問</option><option value="40">40問</option><option value="50">50問</option></select></div>
     <div class="legend" style="margin:-4px 0 10px">できなかった日のぶんは、翌日以降の数を増やさず後ろへずれます。計画画面の「全問に手が付く日」で遅れを確認できます。</div>
@@ -438,7 +442,7 @@ const FMAP = {}; FORMULAS.forEach(f=>FMAP[f.id]=f);
 
 
 const KEY='denken3_v1';
-const DEFAULTS={examDate:'2027-02-04',minutes:60,gate:true,newW:15,newH:25,setAt:0,bases:{},cards:{},fcards:{},log:{},recent:[],mocks:[],flags:{},updatedAt:0};
+const DEFAULTS={examDate:'2027-02-04',minutes:60,gate:true,newW:15,newH:25,revW:20,revH:40,rlog:{},setAt:0,bases:{},cards:{},fcards:{},log:{},recent:[],mocks:[],flags:{},updatedAt:0};
 let S=load();
 function load(){
   try{ const r=JSON.parse(localStorage.getItem(KEY)); if(r&&typeof r==='object') return Object.assign({},DEFAULTS,r); }catch(e){}
@@ -483,6 +487,9 @@ function mergeStates(a,b){
   const ga=(a.gate!==undefined?a.gate:true), gb=(b.gate!==undefined?b.gate:true);
   out.gate = sNewer ? gb : ga;
   out.newW = sNewer ? (b.newW!=null?b.newW:a.newW) : (a.newW!=null?a.newW:b.newW);
+  out.revW = sNewer ? (b.revW!=null?b.revW:a.revW) : (a.revW!=null?a.revW:b.revW);
+  out.revH = sNewer ? (b.revH!=null?b.revH:a.revH) : (a.revH!=null?a.revH:b.revH);
+  if(out.revW==null) out.revW=DEFAULTS.revW; if(out.revH==null) out.revH=DEFAULTS.revH;
   out.newH = sNewer ? (b.newH!=null?b.newH:a.newH) : (a.newH!=null?a.newH:b.newH);
   // 予定の基準は「科目・設定ごと」に持つ。同じ基準は、手で引き直した新しい方 → なければ開始日の早い方
   out.bases=Object.assign({},a.bases||{});
@@ -496,6 +503,7 @@ function mergeStates(a,b){
   const lg=Object.assign({},a.log||{});
   for(const k in (b.log||{})) lg[k]=Math.max(lg[k]||0, b.log[k]||0);
   out.log=lg;
+  const rl=Object.assign({},a.rlog||{}); for(const k in (b.rlog||{})) rl[k]=Math.max(rl[k]||0,b.rlog[k]||0); out.rlog=rl;
   out.flags=Object.assign({},a.flags||{},b.flags||{});
   for(const k in out.flags) if(!out.flags[k]) delete out.flags[k];
   const ra=a.recent||[], rb=b.recent||[];
@@ -546,6 +554,40 @@ const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x;};
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt=s=>esc(s).replace(/\^\(?(-?[0-9]+)\)?/g,'<sup>$1</sup>');
 const IV=[1,3,7,14,30,60];
+/* 次回の復習日：2回続けて正解なら1段とばす／同じ日に固まらないよう±ずらす */
+function schedule(c,ok){
+  if(!ok){ c.ng++; c.lv=0; c.st=0; c.due=iso(today()); return 0; }
+  c.ok++; const two=(c.st||0)>=1; c.st=(c.st||0)+1;
+  if(two&&c.lv<5) c.lv=Math.min(5,c.lv+1);
+  let iv=IV[Math.min(c.lv,IV.length-1)]; c.lv=Math.min(5,c.lv+1);
+  const fz=iv>=7?Math.round(iv*0.15):(iv>=3?1:0); if(fz) iv+=Math.floor(Math.random()*(2*fz+1))-fz;
+  iv=Math.max(1,iv); c.due=iso(addDays(today(),iv)); return iv;
+}
+const isHolD=dt=>dt.getDay()===0||dt.getDay()===6;
+function revCap(dt){ const v=isHolD(dt)?S.revH:S.revW; return v>0?v:99999; }
+function revDone(){ return (S.rlog&&S.rlog[iso(today())])||0; }
+function countRev(wasDue){ if(!wasDue) return; S.rlog=S.rlog||{}; const k=iso(today()); S.rlog[k]=(S.rlog[k]||0)+1; }
+function revPri(c,q){ const od=Math.max(0,Math.round((today()-new Date(c.due+'T00:00:00'))/86400000));
+  const tier=q?({S:3,A:2,B:1,C:0}[q.tier]||0):1.5; return od*1.5+tier*2+(c.lv===0?4:0)+(q?(q.ps||0)/50:0); }
+function dueAll(){
+  const qs=QUESTIONS.filter(q=>qDue(q.id)).map(q=>({t:'q',d:q,p:revPri(S.cards[q.id],q)}));
+  const fs=FORMULAS.filter(f=>fDue(f.id)).map(f=>({t:'f',d:f,p:revPri(S.fcards[f.id],null)}));
+  return qs.concat(fs).sort((a,b)=>b.p-a.p);
+}
+function dueToday(){ const all=dueAll(), room=Math.max(0,revCap(today())-revDone()); return {list:all.slice(0,room),total:all.length,room}; }
+function spreadReviews(){
+  const all=dueAll(); if(!all.length){ alert('たまっている復習はありません。'); return; }
+  const load={}; const add=o=>{ for(const k in o){ const c=o[k]; if(c&&c.due&&c.due>iso(today())) load[c.due]=(load[c.due]||0)+1; } };
+  add(S.cards); add(S.fcards);
+  let i=0, d=today(), k=0, days=0;
+  while(i<all.length&&k<90){
+    const cap = k===0 ? Math.max(0,revCap(d)-revDone()) : Math.max(0,revCap(d)-(load[iso(d)]||0));
+    for(let j=0;j<cap&&i<all.length;j++,i++){ const it=all[i]; const c=it.t==='q'?S.cards[it.d.id]:S.fcards[it.d.id]; c.due=iso(d); }
+    if(cap>0) days=k+1; d=addDays(d,1); k++;
+  }
+  save(); renderHome();
+  alert('たまっていた復習 '+all.length+'件を、今日から'+days+'日に分けました。優先度の高い問題・長く空いた問題・最近間違えた問題から先に出ます。');
+}
 const FIELDS=['理論｜静電気','理論｜磁気','理論｜直流回路','理論｜交流回路','理論｜三相交流','理論｜過渡現象','理論｜電子回路','理論｜計測・単位','電力｜水力','電力｜火力','電力｜原子力','電力｜新エネルギー','電力｜変電','電力｜送電','電力｜配電','電力｜電気材料','機械｜直流機','機械｜変圧器','機械｜誘導機','機械｜同期機','機械｜パワーエレクトロニクス','機械｜電動機応用','機械｜照明','機械｜電熱','機械｜電気化学','機械｜自動制御','機械｜情報・論理回路','法規｜電気事業法','法規｜電気工事士法・関係法令','法規｜電技・電路と接地','法規｜電技・電線路','法規｜電技・電気使用場所','法規｜発電所・変電所','法規｜保安・高圧受電設備','法規｜計算（B問題）','法規｜施設管理'];
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
 
@@ -608,7 +650,7 @@ function renderHome(){
     if($('c'+k+'New')) $('c'+k+'New').textContent=cnt(qs,fs,'new');
   });
   if($('cNew')) $('cNew').textContent='（残り'+newN+'）';
-  $('inExam').value=S.examDate; $('inMin').value=S.minutes; $('inGate').checked=(S.gate!==false); $('inNewW').value=String(S.newW||0); $('inNewH').value=String(S.newH||0);
+  $('inExam').value=S.examDate; $('inMin').value=S.minutes; $('inGate').checked=(S.gate!==false); $('inNewW').value=String(S.newW||0); $('inNewH').value=String(S.newH||0); $('inRevW').value=String(S.revW!=null?S.revW:20); $('inRevH').value=String(S.revH!=null?S.revH:40);
 }
 /* ===== 試験までの計画 ===== */
 function planRecent(){ try{ return localStorage.getItem('denken3_recent2')==='1'; }catch(e){ return false; } }
@@ -644,7 +686,7 @@ function planModel(){
   let mockI=0;
   PLAN_INFO={finish:lastB>=0?dates[lastB]:null, short:rem};
   return dates.map((dt,i)=>{
-    const perQ=qPlan[i]||0;
+    let perQ=qPlan[i]||0;
     const k=iso(dt), left=D-1-i, isFinal=i>=buildN;
     let kind,label,n;
     if(left===0 && D>1){ kind='review'; label='総ざらい　誤答と公式だけ（新しい問題はなし）'; n=Math.max(20,QUESTIONS.filter(q=>S.cards[q.id]&&S.cards[q.id].lv<3).length); }
@@ -655,8 +697,10 @@ function planModel(){
     else { kind='build'; label=(perQ?'新しい問題 '+perQ+'問':'')+(perF?(perQ?'　＋　':'')+'公式 '+perF+'枚':'')+'　＋　今日ぶんの復習'; n=perQ+perF; }
     if(kind==='build' && priLeft) label+='（新しい年度から順に）';
     if(i===0){
-      const due=QUESTIONS.filter(q=>qDue(q.id)).length+FORMULAS.filter(f=>fDue(f.id)).length;
-      if(due){ n+=due; if(kind==='build') label='復習 '+due+'件　＋　新しい問題 '+perQ+'問'+(perF?'　＋　公式 '+perF+'枚':''); }
+      const DT=dueToday(), due=DT.list.length, over=DT.total-DT.list.length;
+      const heavy=DT.total-DT.room>=5;
+      if(kind==='build' && heavy && perQ>0){ const half=Math.ceil(perQ/2); n-=(perQ-half); perQ=half; }
+      if(due||over){ n+=due; if(kind==='build') label='復習 '+due+'件'+(over>0?'（残り'+over+'件は明日以降）':'')+'　＋　新しい問題 '+perQ+'問'+(heavy?'（復習が多いので半分）':'')+(perF?'　＋　公式 '+perF+'枚':''); }
     }
     return {date:k,d:dt,i:i,left:left,kind:kind,label:label,n:n,perQ:perQ,perF:perF,subj:(typeof cbtSubj!=='undefined'?cbtSubj:null),done:S.log[k]||0};
   });
@@ -702,8 +746,17 @@ function renderPace(){
   const h=$('hdrSub'); if(h && !h.dataset.pace){ h.dataset.pace=1; }
   if(h){ const base=h.innerHTML.replace(/<br><span class="hp">.*$/,''); h.innerHTML=base+'<br><span class="hp" style="font-size:11px">'+chip+'</span>'; }
 }
+function renderRev(){
+  const DT=dueToday(), over=DT.total-DT.list.length, nb=$('revNote'), sb=$('btnSpread'); if(!nb) return;
+  const cap=revCap(today()), capTxt=cap>=99999?'上限なし':cap+'件';
+  nb.innerHTML='今日の復習：<b>'+DT.list.length+'</b>件（上限 '+capTxt+'・済み '+revDone()+'件）'+(over>0?'　<span style="color:var(--warn)">たまっている分 '+over+'件</span>':'');
+  nb.classList.toggle('hide',DT.total===0&&revDone()===0);
+  sb.classList.toggle('hide',over<=0);
+  sb.onclick=()=>{ if(confirm('たまっている復習 '+DT.total+'件を、1日の上限に合わせて今日から数日に分けます。よろしいですか？')) spreadReviews(); };
+}
 function renderPlan(){
   try{ renderPace(); }catch(e){}
+  try{ renderRev(); }catch(e){}
   const plan=planModel(), t=plan[0];
   if(!$('planDay')) return;
   $('planDay').textContent = (t.left===0?'試験当日':'あと'+t.left+'日') + '　' + (t.d.getMonth()+1) + '/' + t.d.getDate() + '(' + WD[t.d.getDay()] + ')';
@@ -737,8 +790,9 @@ function startTodayPlan(){
     start(shuffle(q).slice(0,t.n).concat(shuffle(f)),{label:'総ざらい'});
     return;
   }
-  const qDueL=shuffle(QUESTIONS.filter(q=>qDue(q.id))).map(d=>({t:'q',d}));
-  const fDueL=shuffle(FORMULAS.filter(f=>fDue(f.id))).map(d=>({t:'f',d}));
+  const DT=dueToday();
+  const qDueL=DT.list.filter(x=>x.t==='q').map(x=>({t:'q',d:x.d}));
+  const fDueL=DT.list.filter(x=>x.t==='f').map(x=>({t:'f',d:x.d}));
   const poolNew=PRI_Q.some(q=>qNew(q.id))?PRI_Q:QUESTIONS;
   const qNewL=poolNew.filter(q=>qNew(q.id)).slice(0,t.perQ).map(d=>({t:'q',d}));
   const fNewL=FORMULAS.filter(f=>fNew(f.id)).slice(0,t.perF).map(d=>({t:'f',d}));
@@ -884,8 +938,7 @@ function gradeQ(){
   if(q.calc!=='mem'){ if(ok&&sec<15) c.memo=1; else if(ok&&sec>=30) delete c.memo; }
   if(!ok&&sec>=300&&!c.park){ c.park=1; autoPark=true; }
   if(ok&&ses.label==='後回しの問題') delete c.park;
-  if(ok){c.ok++;nextIv=IV[Math.min(c.lv,IV.length-1)];c.lv=Math.min(5,c.lv+1);c.due=iso(addDays(today(),nextIv));}
-  else{c.ng++;c.lv=0;c.due=iso(today());}
+  const wasDue=!!(c.due&&c.due<=iso(today())&&c.seen>1); nextIv=schedule(c,ok); countRev(wasDue);
   S.recent.push(ok); if(S.recent.length>500)S.recent=S.recent.slice(-500);
   const k=iso(today()); S.log[k]=(S.log[k]||0)+1; save();
 
@@ -939,8 +992,7 @@ function revealF(){
 }
 function rateF(ok){
   const f=ses.items[ses.i].d, c=fc(f.id); c.seen++;
-  if(ok){c.ok++;const iv=IV[Math.min(c.lv,IV.length-1)];c.lv=Math.min(5,c.lv+1);c.due=iso(addDays(today(),iv));}
-  else{c.ng++;c.lv=0;c.due=iso(today());}
+  const wasDue=!!(c.due&&c.due<=iso(today())&&c.seen>1); schedule(c,ok); countRev(wasDue);
   ses.res.push({t:'f',id:f.id,ok});
   const k=iso(today()); S.log[k]=(S.log[k]||0)+1; save();
   if(!ok&&ses.items.length<200) ses.items.push({t:'f',d:f});
@@ -970,8 +1022,7 @@ function finish(){
   const ok=qr.filter(r=>r.ok).length, n=qr.length;
   if(ses.mock){
     qr.forEach(r=>{const c=qc(r.id);c.seen++;
-      if(r.ok){c.ok++;const iv=IV[Math.min(c.lv,IV.length-1)];c.lv=Math.min(5,c.lv+1);c.due=iso(addDays(today(),iv));}
-      else{c.ng++;c.lv=0;c.due=iso(today());}
+      schedule(c,r.ok);
       S.recent.push(r.ok);});
     const k=iso(today()); S.log[k]=(S.log[k]||0)+n;
     S.mocks.push({date:iso(today()),score:ok,n}); save();
@@ -1070,7 +1121,7 @@ $('btnSave').onclick=()=>{
   S.examDate=$('inExam').value||S.examDate;
   S.minutes=Math.max(10,Math.min(300,+$('inMin').value||60));
   S.gate=$('inGate').checked; S.setAt=Date.now();
-  S.newW=+$('inNewW').value||0; S.newH=+$('inNewH').value||0;
+  S.newW=+$('inNewW').value||0; S.newH=+$('inNewH').value||0; S.revW=+$('inRevW').value||0; S.revH=+$('inRevH').value||0;
   save();renderHome();alert('保存しました。');
 };
 $('btnReset').onclick=()=>{
@@ -1151,14 +1202,14 @@ const DAY0=Date.UTC(2026,0,1)/86400000;
 const d2n=d=>d?Math.round(Date.UTC(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8,10))/86400000-DAY0):null;
 const n2d=n=>{if(n==null)return null;const t=new Date((n+DAY0)*86400000);return t.getUTCFullYear()+'-'+String(t.getUTCMonth()+1).padStart(2,'0')+'-'+String(t.getUTCDate()).padStart(2,'0');};
 function packState(st){
-  const pc=o=>{const r={};for(const k in o){const c=o[k];r[k]=[c.lv||0,d2n(c.due),c.seen||0,c.ok||0,c.ng||0,(c.park?1:0)|(c.memo?2:0)];}return r;};
+  const pc=o=>{const r={};for(const k in o){const c=o[k];r[k]=[c.lv||0,d2n(c.due),c.seen||0,c.ok||0,c.ng||0,(c.park?1:0)|(c.memo?2:0),c.st||0];}return r;};
   return {v:1,e:st.examDate,m:st.minutes,g:st.gate===false?0:1,c:pc(st.cards||{}),f:pc(st.fcards||{}),
-          l:st.log||{},r:(st.recent||[]).slice(-500).map(x=>x?1:0).join(''),k:st.mocks||[],x:st.flags||{},w:st.newW,h:st.newH,sa:st.setAt||0,bs:st.bases||{},u:st.updatedAt||Date.now()};
+          l:st.log||{},r:(st.recent||[]).slice(-500).map(x=>x?1:0).join(''),k:st.mocks||[],x:st.flags||{},w:st.newW,h:st.newH,rw:st.revW,rh:st.revH,rl:st.rlog||{},sa:st.setAt||0,bs:st.bases||{},u:st.updatedAt||Date.now()};
 }
 function unpackState(p){
-  const uc=o=>{const r={};for(const k in o){const a=o[k];r[k]={lv:a[0],due:n2d(a[1]),seen:a[2],ok:a[3],ng:a[4]}; if(a[5]&1) r[k].park=1; if(a[5]&2) r[k].memo=1;}return r;};
+  const uc=o=>{const r={};for(const k in o){const a=o[k];r[k]={lv:a[0],due:n2d(a[1]),seen:a[2],ok:a[3],ng:a[4]}; if(a[5]&1) r[k].park=1; if(a[5]&2) r[k].memo=1; if(a[6]) r[k].st=a[6];}return r;};
   return {examDate:p.e||DEFAULTS.examDate,minutes:p.m||60,gate:p.g!==0,cards:uc(p.c||{}),fcards:uc(p.f||{}),
-          log:p.l||{},flags:p.x||{},recent:String(p.r||'').split('').map(x=>x==='1'),mocks:p.k||[],newW:(p.w!=null?p.w:DEFAULTS.newW),setAt:p.sa||0,bases:(p.bs&&!p.bs.key?p.bs:{}),newH:(p.h!=null?p.h:DEFAULTS.newH),updatedAt:p.u||0};
+          log:p.l||{},flags:p.x||{},recent:String(p.r||'').split('').map(x=>x==='1'),mocks:p.k||[],newW:(p.w!=null?p.w:DEFAULTS.newW),revW:(p.rw!=null?p.rw:DEFAULTS.revW),revH:(p.rh!=null?p.rh:DEFAULTS.revH),rlog:p.rl||{},setAt:p.sa||0,bases:(p.bs&&!p.bs.key?p.bs:{}),newH:(p.h!=null?p.h:DEFAULTS.newH),updatedAt:p.u||0};
 }
 const b64u=u8=>{let s='';const CH=0x8000;for(let i=0;i<u8.length;i+=CH)s+=String.fromCharCode.apply(null,u8.subarray(i,i+CH));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');};
 const unb64u=t=>{t=t.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';const b=atob(t);const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;};
