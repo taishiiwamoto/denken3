@@ -97,6 +97,10 @@ button{font-family:inherit;font-size:16px;cursor:pointer;border:none;border-radi
 .expl .eh{color:var(--accent);font-weight:700}
 .quick{background:rgba(245,158,11,.12);border:1px solid var(--warn);border-radius:12px;padding:12px 14px;margin:10px 0;font-size:15px;line-height:1.85;white-space:pre-wrap;word-break:break-word}
 .quick h3{font-size:13px;color:var(--warn);margin:0 0 6px}
+#btnSkip{flex:0 0 92px;line-height:1.25;padding:8px 4px;font-size:14px} #btnSkip small{display:block;font-size:10px;font-weight:400;opacity:.8}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:60;display:flex;gap:12px;align-items:center;background:#0b3b36;border:1px solid var(--accent);color:var(--fg);border-radius:12px;padding:10px 14px;font-size:13.5px;white-space:nowrap;box-shadow:0 6px 20px rgba(0,0,0,.4)} .toast.hide{display:none}
+.toast button{background:none;border:0;color:#5eead4;font-size:13.5px;font-weight:700;text-decoration:underline;padding:4px}
+.topn{line-height:1.8} .smh{font-size:14px;margin:18px 0 6px;color:var(--accent)} .smq{font-size:13px;font-weight:400;color:var(--dim);line-height:1.6;margin-top:4px}
 details.more{border:1px solid var(--line);border-radius:12px;padding:0 12px;margin:10px 0;background:var(--panel)}
 details.more>summary{cursor:pointer;padding:12px 2px;font-size:14px;font-weight:700;color:var(--accent)}
 .qhint{font-size:13.5px;line-height:1.7;background:rgba(20,184,166,.12);border:1px solid var(--accent);border-radius:10px;padding:10px 12px;margin:0 0 10px}
@@ -303,6 +307,7 @@ sup{font-size:.72em}
       <button class="btn sec sm" id="mNew">🆕 新規だけ <b id="cNew"></b></button>
     </div>
     <button class="btn sec sm" id="mList" style="margin-top:8px">📖 公式一覧をながめる</button>
+    <button class="btn sec sm" id="mSumm" style="margin-top:8px">📝 直前まとめを読む（分野の要点と最短の解き方）</button>
   </div>
 
   <div class="card">
@@ -413,6 +418,16 @@ sup{font-size:.72em}
   <button class="btn" id="btnListHome">ホームに戻る</button>
 </div>
 
+<!-- ===== 直前まとめ ===== -->
+<div id="summ" class="hide">
+  <div class="card">
+    <h2>直前まとめ</h2>
+    <div class="catsel" id="smSel"></div>
+    <div id="smBody"></div>
+  </div>
+  <button class="btn" id="btnSummHome">ホームに戻る</button>
+</div>
+
 <!-- ===== RESULT ===== -->
 <div id="result" class="hide">
   <div class="card" id="resCard"></div>
@@ -425,6 +440,7 @@ sup{font-size:.72em}
   <div class="inner">
     <button class="btn sec sm" id="btnQuit" style="flex:0 0 76px">中断</button>
     <span class="timer hide" id="timer"></span>
+    <button class="btn sec sm hide" id="btnSkip">飛ばす<small>正解あつかい</small></button>
     <button class="btn" id="btnMain">解答する</button>
     <button class="btn ok hide" id="btnKnow">覚えた</button>
     <button class="btn ng hide" id="btnVague">あやふや</button>
@@ -432,6 +448,7 @@ sup{font-size:.72em}
   </div>
 </div>
 
+<div class="toast hide" id="skipToast"><span id="skipMsg"></span><button id="skipUndo">取り消す</button></div>
 <div class="modal" id="modal"><button class="x" id="modalX">×</button><img id="modalImg" alt=""></div>
 
 <script src="imgs.js"></script>
@@ -642,7 +659,7 @@ const qNew=id=>!S.cards[id];
 const fNew=id=>!S.fcards[id];
 function daysLeft(){return Math.ceil((new Date(S.examDate+'T00:00:00')-today())/86400000);}
 
-function show(v){['home','quiz','result','flist'].forEach(x=>$(x).classList.toggle('hide',x!==v));
+function show(v){['home','quiz','result','flist','summ'].forEach(x=>$(x).classList.toggle('hide',x!==v));
   $('foot').classList.toggle('hide',v!=='quiz'); window.scrollTo(0,0);}
 
 /* ===== HOME ===== */
@@ -924,7 +941,30 @@ function footMode(m){
   $('btnKnow').classList.toggle('hide',m!=='rate');
   $('btnVague').classList.toggle('hide',m!=='rate');
   $('qRate').classList.toggle('hide',m!=='quick');
+  $('btnSkip').classList.toggle('hide',m!=='main'||!ses||ses.shown||!!ses.mock);
 }
+/* 飛ばす（正解あつかい）：分かっている問題を解かずに先へ進める。押し間違い用に、少しの間だけ取り消せる */
+let SKP=null;
+function skipItem(){
+  if(!ses||ses.mock||ses.shown) return; commitSkip();
+  const it=ses.items[ses.i], s=ses; s.res.push({t:it.t,id:it.d.id,ok:true,sk:true});
+  SKP={it,s,tm:setTimeout(commitSkip,5000)};
+  if(ses.i>=ses.items.length-1){ commitSkip(); nextItem(); return; }
+  $('skipMsg').textContent='正解あつかいで飛ばしました'; $('skipToast').classList.remove('hide'); nextItem();
+}
+function commitSkip(){
+  if(!SKP) return; const {it,tm}=SKP; clearTimeout(tm); SKP=null; $('skipToast').classList.add('hide');
+  const d=it.d, isQ=it.t==='q', c=isQ?qc(d.id):fc(d.id), wasDue=!!(c.due&&c.due<=iso(today())); c.seen++; schedule(c,true);
+  if(isQ){ if(d.calc!=='mem') c.qk=1; pairDue(d,c); }
+  countRev(wasDue); const k=iso(today()); S.log[k]=(S.log[k]||0)+1; save(); renderHome();
+}
+function undoSkip(){
+  if(!SKP) return; const {it,s,tm}=SKP; clearTimeout(tm); SKP=null; $('skipToast').classList.add('hide');
+  if(ses!==s||$('quiz').classList.contains('hide')) return;
+  s.res.pop(); s.i=s.items.indexOf(it); renderItem();
+}
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) commitSkip(); });
+window.addEventListener('pagehide',()=>commitSkip());
 
 function renderItem(){
   ses.shown=false; ses.picked=null;
@@ -989,6 +1029,7 @@ const headB=s=>fmt(s).replace(/【([^】]{1,10})】/g,'<b class="eh">【$1】</b
 /* 解説を「最短の答え」と「くわしい説明」に分ける（書き直し前の解説は【ポイント】を先に出す） */
 function splitExp(t){ t=String(t||'').trim(); const m=/^【(最短で答える|ポイント)】\s*([\s\S]*?)(?=\n\s*【|$)/.exec(t); if(!m) return {short:'',rest:t,title:''};
   return {short:m[2].trim(), rest:t.slice(m[0].length).trim(), title:m[1]==='ポイント'?'まずポイント':'最短で答える'}; }
+const TOPN={"T_ac_phasor": {"t": "交流回路の基本", "b": "・XL＝2πfL、XC＝1／(2πfC)。直列は Z＝√(R²＋(XL−XC)²)\n・電流は、コイルでは電圧より90°遅れ、コンデンサでは90°進み\n・直列は電流を、並列は電圧を基準にして図を描く\n・向きの違う電圧や電流は、そのまま足さず直角三角形で足す\n・電力を使うのは抵抗だけ。P＝I²R\n・周波数が2倍になると、XLは2倍、XCは半分"}, "T_amplifier": {"t": "増幅回路と負帰還", "b": "・直流（バイアス）と交流（信号）を分けて考える。交流ではコンデンサと直流電源を短絡とみなす\n・エミッタ接地の電圧増幅度は約 hfe×RL／hie（RLは、つながる抵抗を並列にまとめた値）。入力と出力は逆向き（逆相）\n・負帰還の増幅度は A／(1＋βA)。Aが十分大きいと 1／β\n・負帰還をかけると、増幅度は下がり、帯域は広がり、ひずみと雑音は減る\n・電圧は 20log10、電力は 10log10 で dB にする。段をつなぐと倍率はかけ算、dBは足し算"}, "T_bridge": {"t": "ブリッジ回路", "b": "・平衡の条件は、向かい合う辺の積が等しいこと。真ん中の電流は0\n・平衡していれば、真ん中の枝は外しても短絡しても結果は同じ\n・交流ブリッジは、実部と虚部がそれぞれ等しい、の2本の式にする\n・平衡していないときは、真ん中を外してテブナンの定理を使う"}, "T_cap_dielectric": {"t": "誘電体を入れたコンデンサ", "b": "・C＝ε0εrS／d\n・極板と平行に層で入るなら直列、左右に並ぶなら並列\n・直列は電荷が同じ。電界は比誘電率に反比例するので、εrの小さい層に強い電界がかかる\n・並列は電圧が同じ。間隔も同じなら電界は同じで、電荷はεrの大きい側に多い\n・耐えられる電圧は、絶縁破壊の電界×厚さ。先に限界になる層で全体が決まる"}, "T_cap_network": {"t": "コンデンサのつなぎ方と電荷", "b": "・並列は足し算、直列は積÷和（抵抗と逆）\n・直列は電荷が同じで、電圧は容量に反比例。小さい容量に大きい電圧\n・充電したものをつなぐと、電荷の合計は変わらない。V＝(Q1＋Q2)／(C1＋C2)。逆向きにつないだら引き算\n・エネルギーは (1／2)CV²。電圧の違うものをつなぐと、合計のエネルギーは減る"}, "T_cap_plate": {"t": "平行板コンデンサの変化", "b": "・最初に「電源につないだまま（V一定）」か「切り離した後（Q一定）」かを見る\n・V一定で間隔を2倍：C・Q・E・エネルギーはどれも半分\n・Q一定で間隔を2倍：Cは半分、Vは2倍、Eは同じ、エネルギーは2倍\n・E＝V／d。極板の間の電界はどこも同じで、電位は距離に比例して変わる"}, "T_coulomb": {"t": "クーロン力", "b": "・F＝9×10^9×Q1Q2／r²（真空中）。同符号は反発、異符号は吸引\n・距離が2倍で力は1／4\n・同じ大きさの導体球を触れさせて離すと、電荷は (Q1＋Q2)／2 ずつ\n・力が2つあるときは向きをつけて合成。同じ大きさなら、なす角60°で√3倍、90°で√2倍、120°で1倍\n・力が0になる点は、同符号なら2つの間、異符号なら電荷の小さい側の外"}, "T_dc_series_parallel": {"t": "直流回路の直列と並列", "b": "・直列は電流が同じで、電圧は抵抗に比例。並列は電圧が同じで、電流は抵抗に反比例\n・並列2本は積÷和。同じ抵抗n本なら R／n\n・スイッチの開閉などで条件が2つあるときは、式を2本作って割ると、分からない電圧が消える\n・P＝VI＝I²R＝V²／R\n・負荷の電力が最大になるのは、負荷抵抗＝内部抵抗のとき\n・温度が上がると金属の抵抗は増える。R2＝R1{1＋α(t2−t1)}"}, "T_electron_motion": {"t": "電子の運動", "b": "・電界の力は eE（電界と逆向き）、磁界の力は evB（速度と直角）\n・電界に直角に入ると放物線、磁界に直角に入ると円、磁界に斜めに入るとらせん\n・円の半径は mv／(eB)。1周の時間は 2πm／(eB) で、速さに関係しない\n・磁界は向きを変えるだけで、速さは変えない\n・電圧Vで加速すると (1／2)mv²＝eV。速さは√Vに比例\n・光電効果は、光の振動数が限界より高いと起こる。光を強くすると、出る電子の数が増える"}, "T_fet_tr": {"t": "トランジスタとFET", "b": "・バイポーラは電流で動かす。IC＝hFE×IB、IE＝IB＋IC\n・FETは電圧で動かす。ゲート電流はほぼ0で、入力インピーダンスが高い\n・バイアスは、ベース電圧を分圧で出し、VE＝VB−VBE（VBEは約0.6〜0.7V）の順に求める\n・エミッタ接地：電圧も電流も増幅、逆相\n・コレクタ接地（エミッタホロワ）：電圧増幅度は約1、同相、入力は高く出力は低いインピーダンス\n・ベース接地：電流増幅度は約1、同相、高い周波数向き\n・エンハンスメント形は、ゲート電圧0Vで電流が流れない。デプレション形は流れる"}, "T_field_potential": {"t": "電界と電位", "b": "・点電荷の電界は 9×10^9×Q／r²、電位は 9×10^9×Q／r\n・電界は向きをつけて合成、電位は符号をつけてそのまま足す\n・電気力線は正から出て負に入り、交わらない。密なところほど電界が強い。等電位面とは直角\n・導体の中は電界0で、全体が同じ電位。電荷は表面だけにある\n・平らな導体の近くの電荷は、鏡の位置に反対符号の電荷があると考える\n・電荷を運ぶ仕事は W＝QV。通る道すじには関係しない"}, "T_induction": {"t": "電磁誘導", "b": "・e＝N×(磁束の変化)／(時間)。向きは変化を妨げる方向\n・コイルの電流が変わるときは e＝L×(電流の変化)／(時間)\n・導体が磁界を横切ると e＝Blv。右手が発電、左手が力\n・グラフの問題は、傾きが電圧。値が一定の区間は0V\n・正弦波の磁束なら E＝4.44fNΦm"}, "T_kirchhoff": {"t": "回路の法則", "b": "・つなぎ目で、入る電流の合計＝出る電流の合計。1周で、起電力の合計＝電圧降下の合計\n・テブナン：負荷を外した端子電圧E0と、そこから見た抵抗R0で、I＝E0／(R0＋R)\n・電源を消すとき、電圧源は短絡、電流源は開放\n・電源が2つ以上並ぶときは、ミルマン V＝(E1／R1＋E2／R2)／(1／R1＋1／R2) が早い\n・1本の枝の電流だけ聞かれたらテブナン、と決めておくと迷わない"}, "T_magcircuit": {"t": "磁気回路とインダクタンス", "b": "・起磁力NI＝磁束×磁気抵抗。磁気抵抗は l／(μS)。電気の E＝IR と同じ形\n・鉄心のすき間は、磁気抵抗を直列に足す。空気は透磁率が小さいので、短くても大きく効く\n・L＝N²／磁気抵抗。巻数2倍でLは4倍\n・M＝k√(L1L2)。直列で同じ向きは L1＋L2＋2M、逆向きは L1＋L2−2M\n・エネルギーは (1／2)LI²\n・ヒステリシスループは、縦軸の切片が残留磁気、横軸の切片が保磁力、面積が1周の損失。永久磁石は太く、変圧器の鉄心は細い"}, "T_magfield_wire": {"t": "電流がつくる磁界", "b": "・長い直線 H＝I／(2πr)、円形コイルの中心 H＝NI／(2a)、環状コイル H＝NI／(2πr)\n・細長いソレノイドの中は H＝(1m当たりの巻数)×I で、外はほぼ0\n・円弧は角度の割合だけ数える。半円の中心は I／(4a)\n・延長すると中心を通る直線部分は、中心に磁界を作らない\n・向きは右ねじ。磁力線はNからSへ向かい、交わらない"}, "T_meter": {"t": "計器と測定", "b": "・可動コイル形：直流、平均値／可動鉄片形：交流、実効値／整流形：交流、平均値を1.11倍して目盛る\n・電流力計形：交流と直流、電力計に使う／熱電形：高い周波数／静電形：高い電圧／誘導形：電力量計\n・分流器 r／(m−1)、倍率器 (m−1)r（mは倍率）\n・電流計は内部抵抗が小さいほど、電圧計は大きいほど正確\n・誤差＝測定値−真の値。階級1.0は、最大目盛の±1.0％まで\n・クランプメータは、電線を1本だけはさむ。変流器の二次側は開放しない"}, "T_opamp_osc": {"t": "オペアンプ・発振・変調", "b": "・理想のオペアンプは入力電流0。負帰還がかかっていれば＋と−は同じ電位\n・反転増幅は −R2／R1 倍、非反転増幅は 1＋R2／R1 倍、ボルテージホロワは1倍\n・発振の条件は、戻した信号が入力と同じ向きで、1周の増幅が1以上\n・LC発振の周波数は 1／(2π√(LC))\n・振幅変調の変調度は (最大−最小)／(最大＋最小)\n・A-D変換は、標本化→量子化→符号化。標本化は信号の最高周波数の2倍より速く\n・二重積分形は、雑音に強いが時間がかかる"}, "T_parallel_force": {"t": "電流が受ける力", "b": "・F＝BIl（磁界と直角のとき）。左手で、中指が電流、人さし指が磁界、親指が力\n・平行な2本は、1m当たり 2×10^-7×I1I2／r。同じ向きは引き合い、逆向きは反発\n・四角いコイルのトルクは N×B×I×面積。コイルの面が磁界と平行のとき最大、直角のとき0\n・力の向きだけ聞く問題も多いので、まず1本ずつ磁界の向きを描く"}, "T_power_factor": {"t": "電力と力率", "b": "・S＝VI、P＝VIcosθ、Q＝VIsinθ、S²＝P²＋Q²\n・直列は cosθ＝R／Z、並列は cosθ＝(抵抗の電流)／(全電流)\n・3：4：5が出たら、力率0.8と0.6の組\n・力率改善に要るコンデンサは P×(tanθ1−tanθ2)\n・抵抗の電力はI²R、リアクタンスの無効電力はI²X"}, "T_resonance": {"t": "共振", "b": "・共振は XL＝XC のとき。f0＝1／(2π√(LC))。Rには関係しない\n・直列共振：インピーダンスが最小（Rだけ）、電流が最大、力率1\n・並列共振：インピーダンスが最大、電源の電流が最小\n・直列共振では、LとCの電圧が電源電圧より大きくなることがある\n・f0より低い周波数では、直列回路は容量性（進み）、高いと誘導性（遅れ）。並列は反対"}, "T_semiconductor": {"t": "半導体とダイオード", "b": "・n形：5価（りん、ひ素など）を入れる、ドナー、多数キャリアは電子\n・p形：3価（ほう素、インジウムなど）を入れる、アクセプタ、多数キャリアは正孔\n・pn接合は、p側を＋にすると電流が流れる。逆にすると空乏層が広がる\n・逆向きで使う：定電圧（ツェナー）、可変容量、ホトダイオード。順向きで使う：LED、レーザ\n・可変容量は、逆電圧を大きくすると容量が減る\n・温度が上がると、半導体の抵抗率は下がる（金属と逆）\n・ゼーベック：温度差→電圧。ペルチェ：電流→吸熱・発熱。ホール：電流と磁界→電圧"}, "T_threephase": {"t": "三相交流", "b": "・Y：線間電圧＝√3×相電圧、線電流＝相電流\n・Δ：線間電圧＝相電圧、線電流＝√3×相電流\n・P＝√3×線間電圧×線電流×力率＝3×(相電流)²×R\n・ΔをYに直すと、インピーダンスは1／3。1相だけ取り出して計算する\n・同じコンデンサなら、ΔはYの3倍の無効電力\n・1線が切れたら、残った2線の単相回路として解く"}, "T_transient": {"t": "過渡現象", "b": "・スイッチを入れた直後：Cは短絡、Lは開放。時間がたった後：Cは開放、Lは短絡\n・時定数は RC と L／R。電源電圧の大きさには関係しない\n・時定数だけ時間がたつと、最終の値の約63％まで進む（残り約37％）\n・急に変わらないのは、Cの電圧とLの電流\n・Rは、CやLから見た抵抗。回路が複雑なら、先にテブナンでまとめる"}, "T_units": {"t": "単位とセンサ", "b": "・C＝A・s、V＝J／C、W＝J／s、F＝C／V、H＝Wb／A、T＝Wb／m²、S＝1／Ω\n・電界 V／m、磁界 A／m、誘電率 F／m、透磁率 H／m、導電率 S／m\n・困ったら式から作る。例：Q＝CV から F＝C／V\n・熱電対：温度差→電圧。サーミスタ：温度→抵抗。ひずみゲージ：伸び→抵抗\n・ホール素子：磁界→電圧。圧電素子：力→電圧。差動変圧器：位置→電圧"}, "T_wattmeter": {"t": "二電力計法", "b": "・三相の電力 P＝W1＋W2、無効電力 Q＝√3×(2つの差)\n・力率1なら2つの読みは同じ、力率0.5なら片方が0、0.5より低いと片方がマイナス\n・それぞれの読みは VIcos(30°−θ) と VIcos(30°＋θ)（Vは線間電圧、Iは線電流）\n・マイナスに振れたら、電圧の端子を入れ替えて読み、引き算する"}, "T_waveform": {"t": "波形とひずみ波", "b": "・正弦波：実効値＝最大／√2、平均値＝最大×2／π\n・波形率＝実効値／平均値（正弦波は約1.11）、波高率＝最大値／実効値（約1.41）\n・方形波は、最大・実効・平均が同じ。三角波は、実効＝最大／√3、平均＝最大／2\n・直流や周波数の違う成分は、2乗して足して√。電力は成分ごとに出して足す\n・整流形の計器は平均値の1.11倍を示すので、正弦波以外ではずれる"}, "M_synchronous": {"t": "水車発電機とタービン発電機", "b": "・水車発電機：低速、極数が多い、突極形、直径が大きく短い、たて軸が多い、短絡比が大きい\n・タービン発電機：高速、2極か4極、円筒形、細長い、横軸、短絡比が小さい、水素冷却が多い\n・同期速度は 120f／p"}, "P_bernoulli": {"t": "ベルヌーイの定理", "b": "・位置水頭h＋圧力水頭 p／(ρg)＋速度水頭 v²／(2g)＝一定\n・1m³当たりで書くと ρgh＋p＋(1／2)ρv²＝一定\n・流量は同じなので A1v1＝A2v2。内径が半分なら、流速は4倍\n・水の落ちる速さは √(2gh)"}, "P_boiler": {"t": "ボイラと付属設備", "b": "・水の道：復水器→低圧給水加熱器→脱気器→給水ポンプ→高圧給水加熱器→節炭器→蒸発管→過熱器→高圧タービン→再熱器→中・低圧タービン\n・節炭器は排ガスで給水を、空気予熱器は排ガスで燃焼用の空気を温める\n・過熱器はタービンに入る前の蒸気、再熱器は高圧タービンを出た蒸気を温める\n・脱気器は、給水の中の酸素などを除いて腐食を防ぐ\n・貫流ボイラはドラムがなく、超臨界圧にも使える。水質の管理は厳しい\n・集じん器は灰、脱硝はアンモニアでNOx、脱硫は石灰石でSOx（石こうができる）"}, "P_combined": {"t": "コンバインドサイクル", "b": "・ガスタービンの排ガスで蒸気を作り、蒸気タービンも回す\n・効率は ηG＋(1−ηG)×ηS（排熱を全部使えるとき）\n・長所：効率が高い、起動と停止が早い、復水器の冷却水（温排水）が少ない\n・短所：外気温が高いと出力が下がる、燃焼温度が高いのでNOx対策が要る\n・ガスタービン入口の温度が高いほど、効率は上がる"}, "P_dist_calc": {"t": "配電の電力と損失", "b": "・損失は、単相2線が2I²R、三相3線が3I²R\n・同じ電力なら、電流は電圧と力率に反比例、損失は電圧と力率の2乗に反比例\n・電圧降下は、単相2線が 2I(Rcosθ＋Xsinθ)、三相3線が √3I(Rcosθ＋Xsinθ)\n・単相2線を基準にした電線の量の比：単相3線 3／8、三相3線 3／4、三相4線 1／3"}, "P_dist_dg": {"t": "分散型電源の連系", "b": "・逆潮流があると、配電線の電圧が上がる。進み側の無効電力の調整や出力の抑制で抑える\n・単独運転：系統が切れた後も、分散型電源だけで電気が残ること。作業者が感電するおそれがあるので、検出してすぐ切り離す\n・単独運転の検出は、受動的方式と能動的方式を組み合わせる\n・同期発電機は短絡電流を増やす。インバータ連系は増え方が小さい\n・分散型電源が切り離れてから、再閉路する"}, "P_dist_protection": {"t": "配電線の保護", "b": "・短絡は過電流継電器、地絡は地絡方向継電器で見つける\n・6.6kVは非接地なので地絡電流が小さい。零相変流器と零相電圧で判定する\n・柱上変圧器の一次側は高圧カットアウト（ヒューズ）、二次側の引込線にはケッチヒューズ\n・再閉路：遮断器が切れる→区分開閉器が開く→電源側から順に入れる→事故区間だけ切り離す\n・保護協調は、事故点に近い側が先に動くこと。受電設備の整定は、変電所より速く小さく"}, "P_distribution": {"t": "配電方式と機材", "b": "・スポットネットワーク：複数回線（ふつう3回線）で受け、1回線止まっても停電しない。ネットワークプロテクタが逆電力で切り、差電圧で入れる\n・低圧バンキング：変圧器の二次側をつなぐ。電圧の変動は小さいが、ヒューズが次々切れるカスケーディングに注意\n・樹枝状：安くて簡単だが、停電の範囲が広い。ループ：反対側から送れる\n・6.6kVは三相3線の非接地。家庭は100／200Vの単相3線\n・電線：高圧は OE・OC、低圧は OW、低圧引込は DV\n・柱上の開閉器は、気中か真空。油入は使わない"}, "P_hvdc": {"t": "直流送電", "b": "・長所：安定度の制約がない、ケーブルでも充電電流が流れない、電線が2条で済む、周波数の違う系統をつなげる、短絡容量が増えない\n・短所：変換装置が高い、高調波が出る、無効電力を補う設備が要る（他励式）、電流が0になる瞬間がなく遮断しにくい、大地を帰路にすると電食\n・長距離の大容量、海底ケーブル、周波数の変換で使う"}, "P_hydro_plant": {"t": "水力発電所のしくみ", "b": "・P＝9.8QHη[kW]。Hは有効落差（総落差−損失水頭）\n・落差の作り方：水路式、ダム式、ダム水路式。水の使い方：流込み式、調整池式、貯水池式、揚水式\n・サージタンクは、圧力導水路と水圧管の間。水撃作用の圧力を吸収する\n・水撃作用は、弁を急に閉めるほど、管が長いほど、流速が大きいほど強い\n・重力ダムは自分の重さ、アーチダムは両岸の岩盤で支える。ロックフィルダムは岩石を積む\n・沈砂池は、砂を沈めて水車の摩耗を防ぐ"}, "P_hydro_turbine": {"t": "水車", "b": "・ペルトン：衝動、高い落差、ノズルから水を当てる\n・フランシス：反動、中〜高い落差、使える範囲が広い\n・カプラン（プロペラ）：反動、低い落差、羽根の角度を変えられ、部分負荷でも効率がよい\n・比速度は、落差が低い水車ほど大きい。ペルトン＜フランシス＜プロペラ\n・吸出し管は、反動水車で放水面までの落差を使うためのもの\n・キャビテーション：圧力が下がって気泡ができ、つぶれて壊食・振動・効率低下。比速度を上げすぎない、吸出し高さを低くする\n・落差が変わると、流量と回転速度は√Hに、出力は H√H に比例"}, "P_line_calc": {"t": "送電の計算と調相設備", "b": "・電圧降下は √3I(Rcosθ＋Xsinθ)\n・送電電力 P＝VsVrsinδ／X。δ＝90°で最大\n・安定度を上げる：Xを小さく（多導体、直列コンデンサ、並列回線）、電圧を高く、事故を速く切る\n・同じ電力なら、電圧がn倍で電流は1／n、損失は1／n²\n・電力用コンデンサ：進み、段階的。分路リアクトル：遅れ、段階的。同期調相機とSVC：両方、連続的"}, "P_materials": {"t": "電気材料", "b": "・導電率：軟銅100％、硬銅約97％、アルミ約61％。アルミは軽い\n・軟銅は曲げやすくケーブル向き、硬銅は強くて架空線向き。鋼心アルミより線は、中心が鋼で外側がアルミ\n・けい素鋼は、けい素で抵抗率を上げ、薄い板を重ねて渦電流損を減らす\n・アモルファス：結晶でない、鉄損が小さい、磁束密度が低く大形、硬くて加工しにくい、高価\n・SF6：無色・無臭・無毒・不燃。絶縁と消弧に優れる。空気より重く、温暖化への影響が大きい\n・絶縁油：絶縁と冷却。引火点は高く、粘度と凝固点は低いほどよい\n・固体の中の空隙（ボイド）は、部分放電の原因"}, "P_nuclear": {"t": "原子力発電", "b": "・E＝mc²。質量欠損を kg に直してから、(3×10^8)² をかける\n・天然ウランのウラン235は約0.7％。軽水炉は約3〜5％に濃縮して使う\n・減速材は中性子を遅くする、冷却材は熱を運ぶ（どちらも軽水）、制御棒は中性子を吸収する\n・BWR：炉の中で蒸気を作り、直接タービンへ。出力は制御棒と再循環流量\n・PWR：加圧して沸騰させず、蒸気発生器で二次側の蒸気を作る。出力は制御棒とほう素濃度\n・火力より蒸気の温度・圧力が低い→効率は約33％、冷却水が多い、タービンは低速（4極）\n・温度が上がると反応が弱まる性質（自己制御性）がある"}, "P_overhead_line": {"t": "架空送電線", "b": "・コロナ：電線表面の電界が強いと出る。細い線、低い気圧、雨で出やすい。太くする、多導体にする、間隔を広げる\n・多導体：コロナが減る、インダクタンスは減る、静電容量は増える、送電容量が増える\n・架空地線：直撃雷を防ぐ。遮へい角は小さいほどよい。逆フラッシオーバには、塔脚の接地抵抗を下げる\n・アークホーン：がいしを守る／アーマロッド：電線の支持点を守る／ダンパ：微風振動を吸収\n・微風振動：弱い一様な風。ギャロッピング：氷雪がついて強い風。サブスパン：多導体。スリートジャンプ：氷雪が落ちて跳ねる\n・静電誘導は電圧が原因、電磁誘導は電流が原因（地絡のとき大きい）。ねん架で減らす\n・フェランチ：軽負荷で受電端の電圧が高くなる。分路リアクトルで抑える"}, "P_pumped": {"t": "揚水発電", "b": "・くみ上げる電力は 9.8QH÷効率、発電の電力は 9.8QH×効率\n・くみ上げるときの H は 総落差＋損失、発電のときは 総落差−損失\n・水の量は 3600×Q×時間。上げた量と使う量は同じ\n・総合効率＝発電した電力量÷くみ上げた電力量。約70％\n・可変速にすると、くみ上げ中も入力を変えられ、周波数の調整に使える"}, "P_renewable": {"t": "新エネルギー", "b": "・風力：P＝(1／2)ρAv³Cp。風速の3乗、直径の2乗に比例。Cpの理論上の上限は約0.59\n・太陽光：出力は直流なのでパワーコンディショナで交流にする。温度が上がると出力は下がる（結晶シリコン）\n・燃料電池：水素と酸素から直流。燃料極（負極）に水素、空気極（正極）に酸素\n・動作温度の順：固体高分子＜りん酸＜溶融炭酸塩＜固体酸化物\n・地熱：天然の蒸気を使うので燃料は不要。温度・圧力が低く効率は低い\n・バイオマス：育つときにCO2を吸うので、差し引きで増えないとみなす"}, "P_sag": {"t": "電線のたるみと支線", "b": "・たるみ D＝WS²／(8T)。径間2倍で4倍、張力2倍で半分\n・電線の長さ L＝S＋8D²／(3S)\n・Tは、引張強さ÷安全率\n・荷重は、上下（自重＋氷雪）と横（風）を直角三角形で合成\n・温度の問題は、長さを出す→伸びを足す→たるみに戻す\n・支線は、水平方向のつり合い。高さが違うときは、根元まわりのモーメントで解く"}, "P_short_circuit": {"t": "％インピーダンスと短絡", "b": "・まず基準容量をそろえる。新しい％Z＝元の％Z×(基準容量／元の容量)\n・そろえたら、直列は足し算、並列は積÷和\n・短絡電流＝定格電流×100／％Z、短絡容量＝基準容量×100／％Z\n・定格電流は、基準容量／(√3×線間電圧)。電圧は短絡点の電圧を使う\n・遮断器は、計算した短絡電流より大きい定格を選ぶ\n・短絡容量を減らす：限流リアクトル、％Zの大きい変圧器、系統の分割、直流連系"}, "P_single3wire": {"t": "単相3線式", "b": "・電圧線と中性線の間が100V、電圧線どうしが200V\n・中性線の電流は、2つの負荷電流の差。つり合えば0\n・つり合っていれば、同じ電線の100V単相2線式と比べて、電圧降下も損失も1／4\n・バランサは、1：1の単巻変圧器。末端に入れると中性線の電流は0になり、両側の電圧がそろう\n・バランサに流れる電流は、もとの中性線電流の半分\n・中性線が切れると、200Vが抵抗の比で分かれ、軽い負荷の側に高い電圧がかかる。だから中性線にヒューズは入れない"}, "P_substation_equip": {"t": "変電所の機器", "b": "・遮断器は短絡電流も切れる。断路器は電流が流れていないときだけ。負荷開閉器は負荷電流まで\n・切るときは遮断器→断路器、入れるときは断路器→遮断器\n・真空遮断器：小形、軽い、火災の心配が少ない、開閉サージに注意。ガス遮断器：SF6、高電圧・大容量\n・GIS：SF6で小さくできる、充電部が隠れて安全、点検が少ない。内部は見えず、事故の復旧に時間がかかる\n・避雷器：酸化亜鉛形。ふだんはほとんど電流を流さず、過電圧のときだけ流して電圧を抑える\n・VTの二次側は短絡しない、CTの二次側は開放しない"}, "P_thermal_cycle": {"t": "汽力発電の熱サイクルと効率", "b": "・ランキンサイクル：給水ポンプ（断熱圧縮）→ボイラ（等圧で受熱）→タービン（断熱膨張）→復水器（等圧で放熱）\n・効率を上げる：蒸気の温度と圧力を高く、復水器の真空度を高く、再熱、再生（抽気で給水を温める）、排ガスの熱の回収\n・熱効率＝3600×発電電力量[kW・h]／(燃料の量×発熱量[kJ])\n・送電端の効率＝発電端の効率×(1−所内率)\n・いちばん大きい損失は、復水器で捨てる熱\n・冷却水の温度上昇は、捨てる熱÷(比熱×密度×流量)\n・炭素12kgが燃えるとCO2は44kg"}, "P_thermal_misc": {"t": "タービン発電機と周波数", "b": "・水素冷却：軽いので風損が小さい、熱をよく運ぶ、絶縁物が劣化しにくい\n・水素は空気と混ざると爆発の危険。純度を高く保ち、軸のところを油で密封する\n・速度調定率＝(回転速度の変化の割合)／(出力の変化の割合)×100\n・並列運転では、調定率の小さい機械ほど負荷の変化を多く受け持つ\n・各機の周波数の変化は同じ、と置いて式を作る"}, "P_transformer": {"t": "変圧器（電力）", "b": "・V結線：2台で1台の√3倍。利用率86.6％、Δ結線の57.7％\n・並行運転の条件：極性、変圧比、％インピーダンス、抵抗とリアクタンスの比。三相は相回転と角変位も\n・負荷の分担は、容量に比例し、％Zに反比例\n・Y-Y：中性点を接地できるが、第3調波が出るのでΔの三次巻線を付ける。Δ-Δ：1台故障してもV結線で運転できる。Y-Δ：30°の位相差\n・鉄損は一定、銅損は負荷率の2乗。2つが等しいとき効率が最大\n・診断は、油の中のガス分析。内部の故障は、比率差動継電器やブッフホルツ継電器"}, "P_underground": {"t": "地中送電とケーブル", "b": "・架空線と比べて：建設費が高い、雷や風に強い、復旧に時間がかかる、静電容量は大きい、インダクタンスは小さい\n・直接埋設式：安い、工期が短い、外傷に弱い。管路式：増設しやすい、熱がこもる。暗きょ式：高い、保守しやすい、多条に向く\n・損失は、抵抗損、誘電体損（電圧の2乗に比例）、シース損（クロスボンド接地で減らす）\n・充電電流は ωC×相電圧、充電容量は ωC×(線間電圧)²\n・マーレーループ：地絡、健全な線が要る。静電容量法：断線。パルス法：地絡と断線の両方\n・CV：給油が要らない、水トリーに注意。CVT：3本より、熱を逃がしやすい。OF：油紙絶縁、給油設備が要る"}, "P_voltage_drop": {"t": "電圧降下と電圧調整", "b": "・三相3線は √3I(Rcosθ＋Xsinθ)、単相2線は 2I(Rcosθ＋Xsinθ)\n・枝分かれは、末端から電流を足して区間ごとに計算し、最後に合計する\n・ループは、1つの区間の電流をIと置き、1周の電圧降下の合計＝0で解く\n・電圧は 101±6V、202±20V に保つ\n・調整の方法：変電所の負荷時タップ切換変圧器、線路の電圧調整器、柱上変圧器のタップ、太い電線\n・コンデンサは無効電流を減らし、電圧降下と損失を減らす。軽負荷で入れたままだと電圧が上がりすぎる"}};
 /* 解答後の中身：最短の解き方だけ先に見せ、くわしい説明はたたんでおく（間違えたときは開いておく） */
 function resultBody(q,o){
   const nxB=ses.items[ses.i+1]; const hideQF=/a$/.test(q.id)&&String(q.section).startsWith('B')&&!!QF(QMAP[q.id])&&!!nxB&&nxB.t==='q'&&nxB.d.id===q.id.slice(0,-1)+'b';
@@ -1007,6 +1048,7 @@ function resultBody(q,o){
     +((!hideQF&&QF(QMAP[q.id]))?`<div class="figbox qfig"><h3>この問題の図解</h3><img src="${QF(QMAP[q.id]).src}" alt="この問題の図解" onclick="zoom(this.src)">${QF(QMAP[q.id]).cap?`<div class="fignote">${esc(QF(QMAP[q.id]).cap)}</div>`:''}</div>`:'')
     +`<div class="expl"><h3>${XP.short?'くわしい解説':'解説'}</h3>${headB(XP.rest)}</div>`
     +`</details>`
+    +(TOPN[q.figKey]?`<details class="more"><summary>この分野のまとめ（${esc(TOPN[q.figKey].t)}）</summary><div class="expl topn">${fmt(TOPN[q.figKey].b)}</div></details>`:'')
     +((q.figure||rel||q.note)?`<details class="more"><summary>関連図解・使う公式</summary>`:'')
     +(q.figure?`<div class="figbox"><h3>${QF(QMAP[q.id])?'関連図解（テーマ）':'図解'}</h3><img src="${q.figure}" alt="図解" onclick="zoom(this.src)">${q.figureNote?`<div class="fignote">${esc(q.figureNote)}</div>`:''}</div>`:'')
     +(q.note?`<div class="note">⚠ ${fmt(q.note)}</div>`:'')+rel
@@ -1015,7 +1057,7 @@ function resultBody(q,o){
 function gradeQ(){
   const q=ses.items[ses.i].d;
   if(ses.picked==null){alert('選択肢を選んでください。');return;}
-  const ok=ses.picked===q.answer; ses.shown=true; ses.res.push({t:'q',id:q.id,ok});
+  commitSkip(); const ok=ses.picked===q.answer; ses.shown=true; $('btnSkip').classList.add('hide'); ses.res.push({t:'q',id:q.id,ok});
   const c=qc(q.id); c.seen++; let nextIv=1;
   const sec=Math.round((Date.now()-(ses.qt0||Date.now()))/1000); c.sec=sec; let autoPark=false;
   if(q.calc!=='mem'){ if(ok&&sec<15) c.memo=1; else if(ok&&sec>=30) delete c.memo; }
@@ -1065,6 +1107,7 @@ function revealF(){
   footMode('rate');
 }
 function rateF(ok){
+  commitSkip();
   const f=ses.items[ses.i].d, c=fc(f.id); c.seen++;
   const wasDue=!!(c.due&&c.due<=iso(today())&&c.seen>1); schedule(c,ok); countRev(wasDue);
   ses.res.push({t:'f',id:f.id,ok});
@@ -1098,6 +1141,7 @@ function revealQuick(){
   footMode('quick'); $('qResult').scrollIntoView({block:'start'}); window.scrollBy(0,-70);
 }
 function rateQuick(v){
+  commitSkip();
   const q=ses.items[ses.i].d, c=qc(q.id), wasDue=!!(c.due&&c.due<=iso(today())); c.seen++;
   if(v===2){ c.st=0; schedule(c,true); c.qk=1; }
   else if(v===1){ c.ls=iso(today()); c.st=0; c.ws=0; c.due=iso(addDays(today(),2)); c.qk=1; }
@@ -1107,9 +1151,11 @@ function rateQuick(v){
   nextItem();
 }
 $('qr2').onclick=()=>rateQuick(2); $('qr1').onclick=()=>rateQuick(1); $('qr0').onclick=()=>rateQuick(0);
-$('btnQuit').onclick=()=>{if(confirm('中断してホームに戻りますか？ ここまでの成績は保存されています。')){stopT();renderHome();show('home');}};
+$('btnSkip').onclick=skipItem; $('skipUndo').onclick=undoSkip;
+$('btnQuit').onclick=()=>{ commitSkip(); if(confirm('中断してホームに戻りますか？ ここまでの成績は保存されています。')){stopT();renderHome();show('home');}};
 
 function finish(){
+  commitSkip();
   stopT();
   const qr=ses.res.filter(r=>r.t==='q'), fr=ses.res.filter(r=>r.t==='f');
   const ok=qr.filter(r=>r.ok).length, n=qr.length;
@@ -1130,6 +1176,7 @@ function finish(){
     const pct=n?Math.round(ok/n*100):0;
     h=`<h2>お疲れさまでした${ses.label?'（'+esc(ses.label)+'）':''}</h2>`
       +(n?`<div class="verdict ${pct>=80?'ok':'ng'}">問題 ${ok} / ${n} 正解（${pct}%）</div>`:'')
+      +(ses.res.some(r=>r.sk)?`<div class="legend">うち ${ses.res.filter(r=>r.sk).length}件は、飛ばして正解あつかい</div>`:'')
       +(fr.length?`<div style="font-size:14px;margin-top:8px">公式カード ${fr.length}枚　覚えた ${fr.filter(r=>r.ok).length} ／ あやふや ${fr.filter(r=>!r.ok).length}</div>`:'');
   }
   if(wrong.length) h+=`<div style="font-size:13px;color:var(--dim);margin-top:12px">間違えた問題（${wrong.length}）：`+wrong.map(q=>`${esc(q.exam)} 問${q.no}`).join('、')+'</div>';
@@ -1197,6 +1244,27 @@ $('btnMock').onclick=()=>{
 /* ===== FORMULA LIST ===== */
 let curCat='すべて';
 $('mList').onclick=()=>{renderList();show('flist');};
+/* 直前まとめ：分野ごとの要点＋出やすい順に最短の解き方だけを並べる */
+let smF=null, smN=15;
+const secOf=(t,h)=>{ const m=new RegExp('【'+h+'】\\s*([\\s\\S]*?)(?=\\n\\s*【|\\n\\s*したがって|$)').exec(t||''); return m?m[1].trim():''; };
+function smFields(){ const c={}; QUESTIONS.forEach(q=>{ c[q.field]=(c[q.field]||0)+1; }); const o=['理論','電力','機械','法規']; return Object.keys(c).sort((a,b)=>(o.indexOf(a.split('｜')[0])-o.indexOf(b.split('｜')[0]))||c[b]-c[a]); }
+function renderSumm(){
+  const fs=smFields(); if(!fs.includes(smF)) smF=fs[0];
+  $('smSel').innerHTML=fs.map(f=>`<button class="${f===smF?'on':''}" data-f="${esc(f)}">${esc(f.replace('｜',' '))}</button>`).join('');
+  [...$('smSel').children].forEach(x=>x.onclick=()=>{ smF=x.dataset.f; smN=15; renderSumm(); window.scrollTo(0,0); });
+  const main={}; ALL_Q.forEach(q=>{ const m=main[q.figKey]=main[q.figKey]||{}; m[q.field]=(m[q.field]||0)+1; });
+  const top=k=>Object.entries(main[k]).sort((a,b)=>b[1]-a[1])[0][0];
+  const qs=dropTwins(QUESTIONS.filter(q=>q.field===smF).sort((a,b)=>b.ps-a.ps));
+  const ks=[...new Set(qs.map(q=>q.figKey))].filter(k=>TOPN[k]&&top(k)===smF);
+  let h=ks.length?'<h3 class="smh">要点</h3>'+ks.map(k=>`<details class="more"><summary>${esc(TOPN[k].t)}</summary><div class="expl topn">${fmt(TOPN[k].b)}</div></details>`).join(''):'';
+  h+=`<h3 class="smh">最短の解き方（優先度の高い順・${qs.length}問）</h3>`+qs.slice(0,smN).map(q=>{ const c=S.cards[q.id], mk=!c?'<span class="tag new">未着手</span>':(c.ng>c.ok?'<span class="tag due">苦手</span>':(c.lv>=3?'<span class="tag prio">定着</span>':'')); const x=splitExp(q.explanation), hk=secOf(q.explanation,'引っかけ'), ob=secOf(q.explanation,'覚え方');
+    return `<details class="more"><summary>${esc(q.exam)} 問${esc(String(q.no))} ${mk}<div class="smq">${fmt(q.question.replace(/^\s*問\s*\d+\s*/,'').replace(/\s+/g,' ').slice(0,70))}…</div></summary><div class="quick">${headB(x.short)}</div>`+(hk?`<div class="expl"><h3>引っかけ</h3>${fmt(hk)}</div>`:'')+(ob?`<div class="expl"><h3>覚え方</h3>${fmt(ob)}</div>`:'')+`<button class="btn sec sm smgo" data-q="${q.id}" style="margin:8px 0 12px">この問題を解く</button></details>`; }).join('');
+  if(qs.length>smN) h+=`<button class="btn sec sm" id="smMore">もっと見る（残り${qs.length-smN}問）</button>`;
+  $('smBody').innerHTML=h; if($('smMore')) $('smMore').onclick=()=>{ smN+=20; renderSumm(); };
+  document.querySelectorAll('.smgo').forEach(x=>x.onclick=()=>start([{t:'q',d:QBYID[x.dataset.q]}],{label:'直前まとめ'}));
+}
+$('mSumm').onclick=()=>{ smN=15; renderSumm(); show('summ'); window.scrollTo(0,0); };
+$('btnSummHome').onclick=()=>{ show('home'); renderHome(); window.scrollTo(0,0); };
 $('btnListHome').onclick=()=>{show('home');renderHome();};
 function renderList(){
   const cats=['すべて',...new Set(FORMULAS.map(f=>f.cat))];
