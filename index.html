@@ -738,8 +738,8 @@ function planModel(){
     if(i===0){
       const DT=dueToday(), due=DT.list.length, over=DT.total-DT.list.length;
       const heavy=DT.total-DT.room>=5;
-      if(kind==='build' && heavy && perQ>0){ const half=Math.ceil(perQ/2); n-=(perQ-half); perQ=half; }
-      if(due||over){ n+=due; if(kind==='build') label='復習 '+due+'件'+(over>0?'（残り'+over+'件は明日以降）':'')+'　＋　新しい問題 '+perQ+'問'+(heavy?'（復習が多いので半分）':'')+(perF?'　＋　公式 '+perF+'枚':''); }
+      const fullQ=perQ; if(kind==='build' && heavy && perQ>0){ const half=Math.max(Math.ceil(perQ/2),S.qrev!==0?Math.min(perQ,8):0); n-=(perQ-half); perQ=half; }
+      if(due||over){ n+=due; if(kind==='build') label='復習 '+due+'件'+(over>0?'（残り'+over+'件は明日以降）':'')+'　＋　新しい問題 '+perQ+'問'+(perQ<fullQ?'（復習が多いので減らしています）':'')+(perF?'　＋　公式 '+perF+'枚':''); }
     }
     return {date:k,d:dt,i:i,left:left,kind:kind,label:label,n:n,perQ:perQ,perF:perF,subj:(typeof cbtSubj!=='undefined'?cbtSubj:null),done:S.log[k]||0};
   });
