@@ -100,6 +100,8 @@ button{font-family:inherit;font-size:16px;cursor:pointer;border:none;border-radi
 .gl{border-bottom:1.5px dotted var(--accent);cursor:pointer}
 .glpop{position:fixed;left:12px;right:12px;bottom:92px;max-width:720px;margin:0 auto;z-index:65;background:#0b3b36;border:1px solid var(--accent);border-radius:14px;padding:13px 16px;font-size:14.5px;line-height:1.75;box-shadow:0 8px 26px rgba(0,0,0,.5)} .glpop.hide{display:none} .glpop b{display:block;color:#5eead4;font-size:13.5px;margin-bottom:2px}
 .fs.glr{padding:10px 12px;font-size:14px;line-height:1.7} .glr b{display:block;color:var(--form)}
+.lap{margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);font-size:13px} .lap .lh{font-weight:700;color:var(--accent);margin-bottom:6px}
+.lr{display:grid;grid-template-columns:36px 1fr 74px;gap:10px;align-items:center;margin:5px 0} .lr span:last-child{text-align:right;color:var(--dim)} .lr b{color:var(--fg)} .lb{height:9px;border-radius:9px;background:var(--line);overflow:hidden} .lb i{display:block;height:100%;background:var(--accent);border-radius:9px} .lt{margin-top:8px;color:var(--dim)} .lt b{color:var(--fg)}
 .fpeek{display:block;margin:4px 0 12px auto;padding:8px 14px;font-size:13.5px;font-weight:700;background:transparent;color:var(--form);border:1px solid var(--form);border-radius:999px}
 .fsheet{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.55);display:flex;justify-content:center;align-items:flex-end} .fsheet.hide{display:none}
 .fsin{background:var(--bg);width:100%;max-width:760px;height:92vh;border-radius:18px 18px 0 0;padding:14px 14px 0;display:flex;flex-direction:column;box-sizing:border-box}
@@ -285,7 +287,9 @@ sup{font-size:.72em}
     <div class="planhead"><span class="planday" id="planDay">–</span><span class="planlabel" id="planLabel"></span></div>
     <div class="bar" id="planBarWrap"><i id="planBar" style="width:0%"></i></div>
     <div class="stat" style="margin-top:6px"><span id="planProg">–</span><span id="planPace"></span></div>
+    <div id="lapBox" class="lap"></div>
     <button class="btn" id="btnPlanGo" style="margin-top:10px">今日の分をはじめる</button>
+    <button class="btn sec sm" id="btnNewOnly" style="margin-top:8px">🆕 新しい問題だけ進める</button>
     <div id="revNote" class="legend hide" style="margin-top:8px"></div>
     <button class="btn sec sm hide" id="btnSpread" style="margin-top:6px">🗂 たまった復習を散らす</button>
     <button class="btn sec sm" id="btnPlanAll" style="margin-top:8px">試験日までの割り当てを見る</button>
@@ -488,7 +492,7 @@ const FMAP = {}; FORMULAS.forEach(f=>FMAP[f.id]=f);
 
 
 const KEY='denken3_v1';
-const DEFAULTS={examDate:'2027-02-04',minutes:60,gate:true,newW:15,newH:25,revW:20,revH:40,qrev:1,range:0,rlog:{},setAt:0,bases:{},cards:{},fcards:{},log:{},recent:[],mocks:[],flags:{},updatedAt:0};
+const DEFAULTS={examDate:'2027-02-04',minutes:60,gate:true,newW:15,newH:25,revW:20,revH:40,qrev:1,range:0,rlog:{},nlog:{},setAt:0,bases:{},cards:{},fcards:{},log:{},recent:[],mocks:[],flags:{},updatedAt:0};
 let S=load();
 function load(){
   try{ const r=JSON.parse(localStorage.getItem(KEY)); if(r&&typeof r==='object') return Object.assign({},DEFAULTS,r); }catch(e){}
@@ -551,7 +555,7 @@ function mergeStates(a,b){
   const lg=Object.assign({},a.log||{});
   for(const k in (b.log||{})) lg[k]=Math.max(lg[k]||0, b.log[k]||0);
   out.log=lg;
-  const rl=Object.assign({},a.rlog||{}); for(const k in (b.rlog||{})) rl[k]=Math.max(rl[k]||0,b.rlog[k]||0); out.rlog=rl;
+  const rl=Object.assign({},a.rlog||{}); for(const k in (b.rlog||{})) rl[k]=Math.max(rl[k]||0,b.rlog[k]||0); out.rlog=rl; const nl=Object.assign({},a.nlog||{}); for(const k in (b.nlog||{})) nl[k]=Math.max(nl[k]||0,b.nlog[k]||0); out.nlog=nl;
   out.flags=Object.assign({},a.flags||{},b.flags||{});
   for(const k in out.flags) if(!out.flags[k]) delete out.flags[k];
   const ra=a.recent||[], rb=b.recent||[];
@@ -603,10 +607,10 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;',
 const fmt=s=>esc(s).replace(/\^\(?(-?[0-9]+)\)?/g,'<sup>$1</sup>');
 const IV=[2,4,9,18,35,60];
 /* 次回の復習日：2回続けて正解なら1段とばす／同じ日に固まらないよう±ずらす */
-function schedule(c,ok){
+function schedule(c,ok,card){
   c.ls=iso(today());   // 最後に解いた日
-  // 間違えた問題は翌日に回す（同じ日に何度も出さない）。続けて間違えるときは2日後→3日後と間をあける
-  if(!ok){ c.ng++; c.lv=0; c.st=0; c.ws=(c.ws||0)+1; const iv=Math.min(3,c.ws); c.due=iso(addDays(today(),iv)); return iv; }
+  // 間違えた問題は2日後。続けて間違えるときは4日後→6日後と間をあける（同じ問題ばかりにならないように）。公式カードは1〜3日後
+  if(!ok){ c.ng++; c.lv=0; c.st=0; c.ws=(c.ws||0)+1; const iv=card?Math.min(3,c.ws):Math.min(6,2*c.ws); c.due=iso(addDays(today(),iv)); return iv; }
   c.ws=0; c.ok++; const two=(c.st||0)>=1; c.st=(c.st||0)+1;
   if((two||c.seen===1)&&c.lv<5) c.lv=Math.min(5,c.lv+1);   // 初見で正解した問題も1段とばす
   let iv=IV[Math.min(c.lv,IV.length-1)]; c.lv=Math.min(5,c.lv+1);
@@ -620,10 +624,13 @@ const TWIN={}; { const by={}; ALL_Q.forEach(q=>{ const s=stemOf(q); (by[s]=by[s]
   DUPG.forEach(g=>g.forEach(s=>(by[s]||[]).forEach(id=>{ TWIN[id]=[].concat(...g.filter(x=>x!==s).map(x=>by[x]||[])); }))); }
 const TWIN_GAP=6;
 const doneToday=c=>!!c&&c.ls===iso(today());
+/* 年度違いのほぼ同じ問題を正解していれば、その問題も進んだものとして数える */
+const twinOk=id=>(TWIN[id]||[]).some(x=>S.cards[x]&&S.cards[x].ok>0);
+const qLeft=id=>qNew(id)&&!twinOk(id);
 const twinRecent=id=>{ const t=TWIN[id]; if(!t) return false; const lim=iso(addDays(today(),-TWIN_GAP)); return t.some(x=>S.cards[x]&&S.cards[x].ls&&S.cards[x].ls>=lim); };
 /* リストの中で、ほぼ同じ問題は1つだけ残す */
 function dropTwins(qs){ const out=[],used=new Set(); for(const q of qs){ const s=stemOf(q); if((TWIN[q.id]||[]).some(x=>used.has(x))) continue; out.push(q); used.add(q.id); } return out; }
-function pickNew(pool,n){ const a=pool.filter(q=>qNew(q.id)); let r=dropTwins(a.filter(q=>!twinRecent(q.id))).slice(0,n); if(r.length<n){ const h=new Set(r.map(q=>q.id)); r=r.concat(a.filter(q=>!h.has(q.id)).slice(0,n-r.length)); } return r; }
+function pickNew(pool,n){ const a=pool.filter(q=>qNew(q.id)).sort((x,y)=>(twinOk(x.id)?1:0)-(twinOk(y.id)?1:0)); let r=dropTwins(a.filter(q=>!twinRecent(q.id)&&!twinOk(q.id))).slice(0,n); if(r.length<n){ const h=new Set(r.map(q=>q.id)); r=r.concat(a.filter(q=>!h.has(q.id)).slice(0,n-r.length)); } return r; }
 /* 同じテーマが続かないように並べる */
 function mixTheme(items){ const p=shuffle(items),out=[]; let last=''; const th=x=>x.t==='f'?'f:'+(x.d.cat||''):(x.d.figKey||x.d.field||''); while(p.length){ let i=p.findIndex(x=>th(x)!==last); if(i<0) i=0; const x=p.splice(i,1)[0]; out.push(x); last=th(x); } return out; }
 /* 日ごとに変わる乱数（同じ日の中では同じ値） */
@@ -633,6 +640,8 @@ function weakList(list,cards,n){ return shuffle(list.filter(x=>cards[x.id]&&card
 const isHolD=dt=>dt.getDay()===0||dt.getDay()===6;
 function revCap(dt){ const v=isHolD(dt)?S.revH:S.revW; return v>0?v:99999; }
 function revDone(){ return (S.rlog&&S.rlog[iso(today())])||0; }
+/* はじめて解いた問題の数（日ごと） */
+function countNew(c){ if(c.seen!==1) return; S.nlog=S.nlog||{}; const k=iso(today()); S.nlog[k]=(S.nlog[k]||0)+1; }
 function countRev(wasDue){ if(!wasDue) return; S.rlog=S.rlog||{}; const k=iso(today()); S.rlog[k]=(S.rlog[k]||0)+1; }
 function revPri(c,q){ const od=Math.max(0,Math.round((today()-new Date(c.due+'T00:00:00'))/86400000));
   const tier=q?({S:3,A:2,B:1,C:0}[q.tier]||0):1.5; return od*1.5+tier*1.5+(q?(q.ps||0)/50+dayRnd(q.id)*4:2); }
@@ -740,9 +749,9 @@ function planModel(){
   if(!dates.length) dates.push(new Date(d0));
   const D=dates.length;
   // 未着手が残っている間は、試験当日を除く全日を新規の消化に使う（前日までに新規ゼロ）
-  const unseenQ=planPool().filter(q=>qNew(q.id)).length;
+  const unseenQ=planPool().filter(q=>qLeft(q.id)).length;
   const unseenF=FORMULAS.filter(f=>fNew(f.id)).length;
-  const priLeft=S.range?0:PRI_Q.filter(q=>qNew(q.id)).length;
+  const priLeft=S.range?0:PRI_Q.filter(q=>qLeft(q.id)).length;
   // 1日の新しい問題数：設定があれば平日／土日の数で前から詰める。おまかせなら前日までに均等割り
   const isHol=dt=>dt.getDay()===0||dt.getDay()===6;
   const fixed=(S.newW||0)>0||(S.newH||0)>0;
@@ -773,9 +782,9 @@ function planModel(){
     if(kind==='build' && priLeft) label+='（新しい年度から順に）';
     if(i===0){
       const DT=dueToday(), due=DT.list.length, over=DT.total-DT.list.length;
-      const heavy=DT.total-DT.room>=5;
+      const heavy=S.qrev===0&&DT.total-DT.room>=5;
       const fullQ=perQ; if(kind==='build' && heavy && perQ>0){ const half=Math.max(Math.ceil(perQ/2),S.qrev!==0?Math.min(perQ,8):0); n-=(perQ-half); perQ=half; }
-      if(due||over){ n+=due; if(kind==='build') label='復習 '+due+'件'+(over>0?'（残り'+over+'件は明日以降）':'')+'　＋　新しい問題 '+perQ+'問'+(perQ<fullQ?'（復習が多いので減らしています）':'')+(perF?'　＋　公式 '+perF+'枚':''); }
+      if(due||over){ n+=due; if(kind==='build') label='新しい問題 '+perQ+'問　＋　復習 '+due+'件'+(over>0?'（残り'+over+'件は明日以降）':'')+(perQ<fullQ?'（復習が多いので減らしています）':'')+(perF?'　＋　公式 '+perF+'枚':''); }
     }
     return {date:k,d:dt,i:i,left:left,kind:kind,label:label,n:n,perQ:perQ,perF:perF,subj:(typeof cbtSubj!=='undefined'?cbtSubj:null),done:S.log[k]||0};
   });
@@ -785,15 +794,16 @@ const WD=['日','月','火','水','木','金','土'];
 /* 計画に入れる問題：範囲を決めているときは、優先度の高い順（使い回しのほぼ同じ問題は1つだけ数える） */
 let _pp={k:null,v:null};
 function planPool(){ const base=planRecent()?PRI_Q:QUESTIONS, n=S.range||0; if(!n) return base; const k=n+'|'+base.length; if(_pp.k!==k) _pp={k,v:dropTwins(base.slice().sort((a,b)=>b.ps-a.ps)).slice(0,n)}; return _pp.v; }
-function paceKey(){ return [SUBJ||'all', S.newW||0, S.newH||0, S.examDate, planRecent()?1:0].concat(S.range?[S.range]:[]).join('|'); }
-function touchedN(){ return QUESTIONS.filter(q=>S.cards[q.id]).length; }
+function paceKey(){ return [SUBJ||'all', 'v2', S.newW||0, S.newH||0, S.examDate, planRecent()?1:0].concat(S.range?[S.range]:[]).join('|'); }
+function newPool(){ const p=planPool(); if(S.range&&p.some(q=>qLeft(q.id))) return p; return PRI_Q.some(q=>qLeft(q.id))?PRI_Q:QUESTIONS; }
+function touchedN(){ return QUESTIONS.filter(q=>S.cards[q.id]||twinOk(q.id)).length; }
 function ensureBase(force){
   S.bases=S.bases||{}; const K=paceKey();
   const suf=K.slice(K.indexOf('|')); for(const k in S.bases){ if(k.slice(k.indexOf('|'))!==suf) delete S.bases[k]; }
   if(!force && S.bases[K]) return;
   const d0=today(); let ex=new Date(S.examDate+'T00:00:00'); if(isNaN(ex)||ex<d0) ex=new Date(d0);
   const D=Math.max(1,Math.round((ex-d0)/86400000)+1);
-  const pool=planPool(), unseen=pool.filter(q=>qNew(q.id)).length;
+  const pool=planPool(), unseen=pool.filter(q=>qLeft(q.id)).length;
   S.bases[K]={key:K, manual:force?Date.now():0, start:iso(d0), t0:touchedN(), pool:touchedN()+unseen, auto:Math.ceil(unseen/Math.max(1,D-1))};
   save();
 }
@@ -814,7 +824,12 @@ function paceReal(p){ const B=p.B, days=Math.round((today()-new Date(B.start+'T0
 /* 今日の分の目安時間（分） */
 const MIN={quick:0.6,calc:3.5,light:2.5,mem:1.5,f:0.4};
 function estMin(items){ let m=0; for(const x of items){ m+= x.t==='f'?MIN.f:(x.quick?MIN.quick:(MIN[x.d.calc]||3)); } return Math.round(m); }
-function renderPace(){
+/* 1周目がどこまで進んだか。科目ごとの棒と、今日はじめて解いた数 */
+function renderLap(){ const el=$('lapBox'); if(!el) return; const pool=planPool(), ss=['理論','電力','機械','法規'].filter(s=>pool.some(q=>q.subject===s));
+  const row=ss.map(s=>{ const l=pool.filter(q=>q.subject===s), n=l.filter(q=>!qLeft(q.id)).length; return '<div class="lr"><span>'+s+'</span><div class="lb"><i style="width:'+(n/l.length*100)+'%"></i></div><span><b>'+n+'</b>／'+l.length+'</span></div>'; }).join('');
+  const nl=S.nlog||{}, k=iso(today()); let w=0; for(let i=0;i<7;i++) w+=nl[iso(addDays(today(),-i))]||0;
+  el.innerHTML='<div class="lh">1周目の進み</div>'+row+'<div class="lt">今日はじめて解いた問題 <b>'+(nl[k]||0)+'</b>問'+(w>(nl[k]||0)?'　この7日で <b>'+w+'</b>問':'')+'　復習 '+revDone()+'件</div>'; }
+function renderPace(){ try{ renderLap(); }catch(e){}
   const el=$('paceBox'); if(!el) return; let p; try{ p=paceCalc(); }catch(e){ el.classList.add('hide'); return; }
   const {B,expY,expT,act,per}=p, sd=new Date(B.start+'T00:00:00');
   let cls,txt,chip;
@@ -834,7 +849,7 @@ function renderPace(){
 function renderRev(){
   const DT=dueToday(), over=DT.total-DT.list.length, nb=$('revNote'), sb=$('btnSpread'); if(!nb) return;
   const cap=revCap(today()), capTxt=cap>=99999?'上限なし':cap+'件';
-  let tm=''; try{ const t=planModel()[0]; if(t.kind==='build'){ const rv=markQuick(DT.list.map(x=>({t:x.t,d:x.d}))), nw=pickNew((S.range&&planPool().some(q=>qNew(q.id)))?planPool():(PRI_Q.some(q=>qNew(q.id))?PRI_Q:QUESTIONS),t.perQ).map(d=>({t:'q',d})); const a=estMin(rv), c=estMin(nw)+Math.round((t.perF||0)*0.8); tm='<b>今日の目安 約'+(a+c)+'分</b>（復習 '+a+'分＋新しい問題 '+c+'分）<br>'; } }catch(e){}
+  let tm=''; try{ const t=planModel()[0]; if(t.kind==='build'){ const rv=markQuick(DT.list.map(x=>({t:x.t,d:x.d}))), nw=pickNew(newPool(),t.perQ).map(d=>({t:'q',d})); const a=estMin(rv), c=estMin(nw)+Math.round((t.perF||0)*0.8); tm='<b>今日の目安 約'+(a+c)+'分</b>（復習 '+a+'分＋新しい問題 '+c+'分）<br>'; } }catch(e){}
   nb.innerHTML=tm+'今日の復習：<b>'+DT.list.length+'</b>件（上限 '+capTxt+'・済み '+revDone()+'件）'+(over>0?'　<span style="color:var(--warn)">たまっている分 '+over+'件</span>':'');
   nb.classList.toggle('hide',DT.total===0&&revDone()===0&&!tm);
   sb.classList.toggle('hide',over<=0);
@@ -851,8 +866,8 @@ function renderPlan(){
   $('planBar').style.width=pct+'%';
   $('planBarWrap').classList.toggle('ok',t.done>=t.n);
   $('planProg').innerHTML='今日の分　<b>'+t.done+'</b> / <b>'+t.n+'</b>';
-  const restQ=planPool().filter(q=>qNew(q.id)).length;
-  const priRest=PRI_Q.filter(q=>qNew(q.id)).length;
+  const restQ=planPool().filter(q=>qLeft(q.id)).length;
+  const priRest=PRI_Q.filter(q=>qLeft(q.id)).length;
   const fin=PLAN_INFO.finish;
   $('planPace').textContent = restQ? ('未着手 残り'+restQ+'問'+(PLAN_INFO.short>0?'　⚠ このペースだと試験までに'+PLAN_INFO.short+'問残ります（設定で数を増やしてください）':(fin?'　全問に手が付く日：'+(fin.getMonth()+1)+'/'+fin.getDate()+'('+WD[fin.getDay()]+')':''))) : '全問に一度は触れました';
   $('btnPlanGo').textContent = t.done>=t.n ? '今日の分は終わり（もう少しやる）' : '今日の分をはじめる';
@@ -878,7 +893,7 @@ function startTodayPlan(){
   }
   const DT=dueToday();
   const dueL=mixTheme(DT.list.map(x=>({t:x.t,d:x.d})));
-  const poolNew=(S.range&&planPool().some(q=>qNew(q.id)))?planPool():(PRI_Q.some(q=>qNew(q.id))?PRI_Q:QUESTIONS);
+  const poolNew=newPool();
   const qNewL=pickNew(poolNew,t.perQ).map(d=>({t:'q',d}));
   const fNewL=FORMULAS.filter(f=>fNew(f.id)).slice(0,t.perF).map(d=>({t:'f',d}));
   let mix=[],qi=0,fi=0;
@@ -886,7 +901,8 @@ function startTodayPlan(){
     for(let k=0;k<4&&qi<qNewL.length;k++) mix.push(qNewL[qi++]);
     if(fi<fNewL.length) mix.push(fNewL[fi++]);
   }
-  const list=dueL.concat(mix);
+  // 新しい問題1つにつき復習3つ、の順で混ぜる（途中でやめても、復習だけで終わらないように）
+  const list=[]; for(let i=0,j=0;i<mix.length||j<dueL.length;){ if(i<mix.length) list.push(mix[i++]); for(let z=0;z<3&&j<dueL.length;z++) list.push(dueL[j++]); }
   if(!list.length){alert('今日ぶんは消化済みです。誤答だけ出題か本番モードをどうぞ。');return;}
   start(list,{label:'今日の分'});
 }
@@ -974,7 +990,7 @@ function skipItem(){
 function commitSkip(){
   if(!SKP) return; const {it,tm}=SKP; clearTimeout(tm); SKP=null; $('skipToast').classList.add('hide');
   const d=it.d, isQ=it.t==='q', c=isQ?qc(d.id):fc(d.id), wasDue=!!(c.due&&c.due<=iso(today())); c.seen++; schedule(c,true);
-  if(isQ){ if(d.calc!=='mem') c.qk=1; pairDue(d,c); }
+  if(isQ){ countNew(c); if(d.calc!=='mem') c.qk=1; pairDue(d,c); }
   countRev(wasDue); const k=iso(today()); S.log[k]=(S.log[k]||0)+1; save(); renderHome();
 }
 function undoSkip(){
@@ -1043,7 +1059,7 @@ function zoom(u){$('modalImg').src=u;$('modal').classList.add('on');}
 $('modal').onclick=()=>$('modal').classList.remove('on');
 
 /* (a)(b) を同じ日に解いたら、次回も同じ日にそろえる */
-function pairDue(q,c){ const sb=String(q.section).startsWith('B')&&/[ab]$/.test(q.id)?S.cards[q.id.slice(0,-1)+(q.id.endsWith('a')?'b':'a')]:null; if(!(sb&&doneToday(sb)&&sb.due&&c.due)) return null; const m=sb.due<c.due?sb.due:c.due; sb.due=m; c.due=m; return Math.round((new Date(m+'T00:00:00')-today())/86400000); }
+function pairDue(q,c){ (TWIN[q.id]||[]).forEach(id=>{ const t=S.cards[id]; if(t&&t.due&&c.due&&t.due<c.due) t.due=c.due; }); const sb=String(q.section).startsWith('B')&&/[ab]$/.test(q.id)?S.cards[q.id.slice(0,-1)+(q.id.endsWith('a')?'b':'a')]:null; if(!(sb&&doneToday(sb)&&sb.due&&c.due)) return null; const m=sb.due<c.due?sb.due:c.due; sb.due=m; c.due=m; return Math.round((new Date(m+'T00:00:00')-today())/86400000); }
 const headB=s=>fmt(s).replace(/【([^】]{1,10})】/g,'<b class="eh">【$1】</b>');
 /* 解説を「最短の答え」と「くわしい説明」に分ける（書き直し前の解説は【ポイント】を先に出す） */
 function splitExp(t){ t=String(t||'').trim(); const m=/^【(最短で答える|ポイント)】\s*([\s\S]*?)(?=\n\s*【|$)/.exec(t); if(!m) return {short:'',rest:t,title:''};
@@ -1088,7 +1104,7 @@ function gradeQ(){
   const q=ses.items[ses.i].d;
   if(ses.picked==null){alert('選択肢を選んでください。');return;}
   commitSkip(); const ok=ses.picked===q.answer; ses.shown=true; $('btnSkip').classList.add('hide'); ses.res.push({t:'q',id:q.id,ok});
-  const c=qc(q.id); c.seen++; let nextIv=1;
+  const c=qc(q.id); c.seen++; countNew(c); let nextIv=1;
   const sec=Math.round((Date.now()-(ses.qt0||Date.now()))/1000); c.sec=sec; let autoPark=false;
   if(q.calc!=='mem'){ if(ok&&sec<15) c.memo=1; else if(ok&&sec>=30) delete c.memo; }
   if(!ok&&sec>=300&&!c.park){ c.park=1; autoPark=true; }
@@ -1141,7 +1157,7 @@ function revealF(){
 function rateF(ok){
   commitSkip();
   const f=ses.items[ses.i].d, c=fc(f.id); c.seen++;
-  const wasDue=!!(c.due&&c.due<=iso(today())&&c.seen>1); schedule(c,ok); countRev(wasDue);
+  const wasDue=!!(c.due&&c.due<=iso(today())&&c.seen>1); schedule(c,ok,true); countRev(wasDue);
   ses.res.push({t:'f',id:f.id,ok});
   const k=iso(today()); S.log[k]=(S.log[k]||0)+1; save();
   if(!ok&&!ses.items[ses.i].again&&ses.items.length<200) ses.items.push({t:'f',d:f,again:true});   // 公式カードだけ、最後に1回だけ出し直す
@@ -1169,14 +1185,14 @@ function revealQuick(){
   [...$('qChoices').children].forEach(b=>{ const i=+b.dataset.i; b.disabled=true; if(i===q.answer) b.classList.add('correct'); if(ses.shuf){const t=document.createElement('span');t.className='orig';t.textContent='元('+i+')';b.appendChild(t);} });
   const pb=$('btnPark'); if(pb) pb.remove();
   $('qResult').innerHTML='<div class="verdict ok">答えは '+(ses.order.indexOf(q.answer-1)+1)+(ses.shuf?'（元の選択肢('+q.answer+')）':'')+'</div>'+resultBody(q,{open:false})
-    +'<div class="legend">○：間隔をあけて次回　△：2日後にもう一度　×：明日もう一度（計算問題は、次はふつうに解きます）</div>';
+    +'<div class="legend">○：間隔をあけて次回　△：4日後にもう一度　×：2日後にもう一度（計算問題は、次はふつうに解きます）</div>';
   linkTerms($('qResult')); footMode('quick'); $('qResult').scrollIntoView({block:'start'}); window.scrollBy(0,-70);
 }
 function rateQuick(v){
   commitSkip();
   const q=ses.items[ses.i].d, c=qc(q.id), wasDue=!!(c.due&&c.due<=iso(today())); c.seen++;
   if(v===2){ c.st=0; schedule(c,true); c.qk=1; }
-  else if(v===1){ c.ls=iso(today()); c.st=0; c.ws=0; c.due=iso(addDays(today(),2)); c.qk=1; }
+  else if(v===1){ c.ls=iso(today()); c.st=0; c.ws=0; c.due=iso(addDays(today(),4)); c.qk=1; }
   else { schedule(c,false); c.qk=1; }
   pairDue(q,c); countRev(wasDue);
   ses.res.push({t:'q',id:q.id,ok:v===2}); const k=iso(today()); S.log[k]=(S.log[k]||0)+1; save(); renderHome();
@@ -1192,7 +1208,7 @@ function finish(){
   const qr=ses.res.filter(r=>r.t==='q'), fr=ses.res.filter(r=>r.t==='f');
   const ok=qr.filter(r=>r.ok).length, n=qr.length;
   if(ses.mock){
-    qr.forEach(r=>{const c=qc(r.id);c.seen++;
+    qr.forEach(r=>{const c=qc(r.id);c.seen++;countNew(c);
       schedule(c,r.ok);
       S.recent.push(r.ok);});
     const k=iso(today()); S.log[k]=(S.log[k]||0)+n;
@@ -1367,6 +1383,7 @@ $('btnReset').onclick=()=>{
 })();
 
 $('btnPlanGo').onclick=startTodayPlan;
+$('btnNewOnly').onclick=()=>{ const l=pickNew(newPool(),Math.max(5,planModel()[0].perQ||10)); if(!l.length){ alert('新しい問題は、ひととおり解き終わっています。'); return; } start(l.map(d=>({t:'q',d})),{label:'新しい問題'}); };
 $('mDue').onclick=()=>{
   const all=dueAll(); let q=all.filter(x=>x.t==='q').map(x=>({t:'q',d:x.d})), f=all.filter(x=>x.t==='f').map(x=>({t:'f',d:x.d}));
   let label='復習だけ';
@@ -1425,12 +1442,12 @@ const n2d=n=>{if(n==null)return null;const t=new Date((n+DAY0)*86400000);return 
 function packState(st){
   const pc=o=>{const r={};for(const k in o){const c=o[k];r[k]=[c.lv||0,d2n(c.due),c.seen||0,c.ok||0,c.ng||0,(c.park?1:0)|(c.memo?2:0),c.st||0,d2n(c.ls),c.ws||0,c.qk||0];}return r;};
   return {v:1,e:st.examDate,m:st.minutes,g:st.gate===false?0:1,c:pc(st.cards||{}),f:pc(st.fcards||{}),
-          l:st.log||{},r:(st.recent||[]).slice(-500).map(x=>x?1:0).join(''),k:st.mocks||[],x:st.flags||{},w:st.newW,h:st.newH,rw:st.revW,rh:st.revH,qr:st.qrev,rg:st.range||0,rl:st.rlog||{},sa:st.setAt||0,bs:st.bases||{},u:st.updatedAt||Date.now()};
+          l:st.log||{},r:(st.recent||[]).slice(-500).map(x=>x?1:0).join(''),k:st.mocks||[],x:st.flags||{},w:st.newW,h:st.newH,rw:st.revW,rh:st.revH,qr:st.qrev,rg:st.range||0,rl:st.rlog||{},nl:st.nlog||{},sa:st.setAt||0,bs:st.bases||{},u:st.updatedAt||Date.now()};
 }
 function unpackState(p){
   const uc=o=>{const r={};for(const k in o){const a=o[k];r[k]={lv:a[0],due:n2d(a[1]),seen:a[2],ok:a[3],ng:a[4]}; if(a[5]&1) r[k].park=1; if(a[5]&2) r[k].memo=1; if(a[6]) r[k].st=a[6]; if(a[7]!=null) r[k].ls=n2d(a[7]); if(a[8]) r[k].ws=a[8]; if(a[9]) r[k].qk=1;}return r;};
   return {examDate:p.e||DEFAULTS.examDate,minutes:p.m||60,gate:p.g!==0,cards:uc(p.c||{}),fcards:uc(p.f||{}),
-          log:p.l||{},flags:p.x||{},recent:String(p.r||'').split('').map(x=>x==='1'),mocks:p.k||[],newW:(p.w!=null?p.w:DEFAULTS.newW),revW:(p.rw!=null?p.rw:DEFAULTS.revW),revH:(p.rh!=null?p.rh:DEFAULTS.revH),rlog:p.rl||{},qrev:(p.qr!=null?p.qr:1),range:p.rg||0,setAt:p.sa||0,bases:(p.bs&&!p.bs.key?p.bs:{}),newH:(p.h!=null?p.h:DEFAULTS.newH),updatedAt:p.u||0};
+          log:p.l||{},flags:p.x||{},recent:String(p.r||'').split('').map(x=>x==='1'),mocks:p.k||[],newW:(p.w!=null?p.w:DEFAULTS.newW),revW:(p.rw!=null?p.rw:DEFAULTS.revW),revH:(p.rh!=null?p.rh:DEFAULTS.revH),rlog:p.rl||{},nlog:p.nl||{},qrev:(p.qr!=null?p.qr:1),range:p.rg||0,setAt:p.sa||0,bases:(p.bs&&!p.bs.key?p.bs:{}),newH:(p.h!=null?p.h:DEFAULTS.newH),updatedAt:p.u||0};
 }
 const b64u=u8=>{let s='';const CH=0x8000;for(let i=0;i<u8.length;i+=CH)s+=String.fromCharCode.apply(null,u8.subarray(i,i+CH));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');};
 const unb64u=t=>{t=t.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';const b=atob(t);const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;};
