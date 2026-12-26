@@ -274,6 +274,13 @@ sup{font-size:.72em}
     <div class="legend">問題番号ごとに過去問から1問ずつ選んで、本番と同じ構成・90分で解きます。1問ごとの目安（暗記のA問題2分・計算のA問題4分・B問題(a)5分・(b)6分）を超えると知らせます。終了後に「優先度S/Aでの取りこぼし点」と「B/Cの難問に使いすぎた時間」を表示します。</div>
   </div>
   <div class="card">
+    <h2>変化問題（過去問の型で、数値や聞き方を変えた問題）</h2>
+    <div class="row"><button class="btn sm" id="vT">🔀 理論 10問</button><button class="btn sm" id="vP">🔀 電力 10問</button></div>
+    <button class="btn sec sm hide" id="vNg" style="margin-top:8px"></button>
+    <div class="legend" id="varNote" style="margin-top:8px"></div>
+    <div class="legend">毎回ちがう数値と選択肢で作ります。答えを覚えてしまっていないかの確認にどうぞ。過去問の成績や復習の予定には入りません。</div>
+  </div>
+  <div class="card">
     <div class="cd"><span class="n" id="cdDays">–</span><span class="u">日</span><span class="d" id="cdDate"></span></div>
     <div class="stat"><span>今日やった量</span><span><b id="todayDone">0</b> / <b id="todayGoal">0</b></span></div>
     <div class="bar" id="todayBarWrap"><i id="todayBar" style="width:0%"></i></div>
@@ -495,7 +502,7 @@ const FMAP = {}; FORMULAS.forEach(f=>FMAP[f.id]=f);
 
 
 const KEY='denken3_v1';
-const DEFAULTS={examDate:'2027-02-04',minutes:60,gate:true,newW:15,newH:25,revW:20,revH:40,qrev:1,range:0,booked:0,rlog:{},nlog:{},setAt:0,bases:{},cards:{},fcards:{},log:{},recent:[],mocks:[],flags:{},updatedAt:0};
+const DEFAULTS={examDate:'2027-02-04',minutes:60,gate:true,newW:15,newH:25,revW:20,revH:40,qrev:1,range:0,booked:0,rlog:{},nlog:{},vs:{},setAt:0,bases:{},cards:{},fcards:{},log:{},recent:[],mocks:[],flags:{},updatedAt:0};
 let S=load();
 function load(){
   try{ const r=JSON.parse(localStorage.getItem(KEY)); if(r&&typeof r==='object') return Object.assign({},DEFAULTS,r); }catch(e){}
@@ -559,7 +566,7 @@ function mergeStates(a,b){
   const lg=Object.assign({},a.log||{});
   for(const k in (b.log||{})) lg[k]=Math.max(lg[k]||0, b.log[k]||0);
   out.log=lg;
-  const rl=Object.assign({},a.rlog||{}); for(const k in (b.rlog||{})) rl[k]=Math.max(rl[k]||0,b.rlog[k]||0); out.rlog=rl; const nl=Object.assign({},a.nlog||{}); for(const k in (b.nlog||{})) nl[k]=Math.max(nl[k]||0,b.nlog[k]||0); out.nlog=nl;
+  const rl=Object.assign({},a.rlog||{}); for(const k in (b.rlog||{})) rl[k]=Math.max(rl[k]||0,b.rlog[k]||0); out.rlog=rl; const nl=Object.assign({},a.nlog||{}); for(const k in (b.nlog||{})) nl[k]=Math.max(nl[k]||0,b.nlog[k]||0); out.nlog=nl; const vs=Object.assign({},a.vs||{}); for(const k in (b.vs||{})){ const x=vs[k],y=b.vs[k]; if(!x||y[0]+y[1]>x[0]+x[1]) vs[k]=y; } out.vs=vs;
   out.flags=Object.assign({},a.flags||{},b.flags||{});
   for(const k in out.flags) if(!out.flags[k]) delete out.flags[k];
   const ra=a.recent||[], rb=b.recent||[];
@@ -608,7 +615,7 @@ const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d;};
 const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x;};
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const fmt=s=>esc(s).replace(/\^\(?(-?[0-9]+)\)?/g,'<sup>$1</sup>');
+const fmt=s=>esc(s).replace(/\^\((-?[0-9]+)\)|\^(-?[0-9]+)/g,(m,a,c)=>'<sup>'+(a||c)+'</sup>');
 const IV=[2,4,9,18,35,60];
 /* 次回の復習日：2回続けて正解なら1段とばす／同じ日に固まらないよう±ずらす */
 function schedule(c,ok,card){
@@ -713,6 +720,8 @@ function renderStrat(){
   const adv=low==null?'':(low>=70?'順調です。このまま続けましょう。':low>=60?'合格ラインの上です。取りこぼしたS・Aの問題を復習しましょう。':'範囲を300問に絞って、復習を増やすのがおすすめです。');
   const on=k>=MOCK_FROM||low!=null;
   h+=row(!!(mt&&mp),'本番演習を1回ずつ解く（1/25〜1/31ごろ）',sc('理論',mt)+'　'+sc('電力',mp)+(adv?'<br>'+adv:''),on?'<div class="row" style="margin-top:8px"><button class="btn sec sm" data-a="mT">🏁 理論</button><button class="btn sec sm" data-a="mP">🏁 電力</button></div>'+(low!=null&&low<60&&S.range!==300?'<button class="btn sm" data-a="r300" style="margin-top:8px">範囲を300問にする</button>':''):'');
+  { const st=iso(addDays(new Date(S.examDate+'T00:00:00'),-17)), al=vAll('理論').concat(vAll('電力')), n=al.filter(vOk).length;
+    h+=row(n>=al.length*.8,'変化問題で仕上げる（'+mdw(st)+'ごろから）','できた型 <b>'+n+'</b>／'+al.length+'。数値や聞き方が変わっても解けるかを確かめます。',k>=st?'<div class="row" style="margin-top:8px"><button class="btn sec sm" data-a="vT">🔀 理論</button><button class="btn sec sm" data-a="vP">🔀 電力</button></div>':''); }
   el.innerHTML=h;
   el.querySelectorAll('[data-a]').forEach(x=>x.onclick=()=>{ const a=x.dataset.a, set=()=>{ S.setAt=Date.now(); save(); renderHome(); };
     if(a==='book'){ const v=$('stDate').value; if(!v||v<'2027-02-04'||v>'2027-02-28'){ alert('受験日は2/4〜2/28の間で入れてください。'); return; } S.booked=1; S.examDate=v; set(); }
@@ -720,6 +729,7 @@ function renderStrat(){
     else if(a==='plan'){ if(!S.booked) S.examDate=PLAN_REC.date; S.range=PLAN_REC.range; S.newW=PLAN_REC.newW; S.newH=PLAN_REC.newH; set(); }
     else if(a==='r300'){ S.range=300; set(); }
     else if(a==='min'){ const l=pickNew(newPool(),MIN_NEW-nw); if(l.length) start(l.map(d=>({t:'q',d})),{label:'今日の最低ライン'}); else alert('新しい問題は、ひととおり解き終わっています。'); }
+    else if(a==='vT') vStart('理論',10); else if(a==='vP') vStart('電力',10);
     else if(a==='mT') startCBT('理論'); else if(a==='mP') startCBT('電力'); });
 }
 function renderHome(){ try{ renderStrat(); }catch(e){}
@@ -860,7 +870,7 @@ function renderLap(){ const el=$('lapBox'); if(!el) return; const pool=planPool(
   const row=ss.map(s=>{ const l=pool.filter(q=>q.subject===s), n=l.filter(q=>!qLeft(q.id)).length; return '<div class="lr"><span>'+s+'</span><div class="lb"><i style="width:'+(n/l.length*100)+'%"></i></div><span><b>'+n+'</b>／'+l.length+'</span></div>'; }).join('');
   const nl=S.nlog||{}, k=iso(today()); let w=0; for(let i=0;i<7;i++) w+=nl[iso(addDays(today(),-i))]||0;
   el.innerHTML='<div class="lh">1周目の進み</div>'+row+'<div class="lt">今日はじめて解いた問題 <b>'+(nl[k]||0)+'</b>問'+(w>(nl[k]||0)?'　この7日で <b>'+w+'</b>問':'')+'　復習 '+revDone()+'件</div>'; }
-function renderPace(){ try{ renderLap(); }catch(e){}
+function renderPace(){ try{ renderLap(); renderVar(); }catch(e){}
   const el=$('paceBox'); if(!el) return; let p; try{ p=paceCalc(); }catch(e){ el.classList.add('hide'); return; }
   const {B,expY,expT,act,per}=p, sd=new Date(B.start+'T00:00:00');
   let cls,txt,chip;
@@ -1007,7 +1017,7 @@ function footMode(m){
   $('btnKnow').classList.toggle('hide',m!=='rate');
   $('btnVague').classList.toggle('hide',m!=='rate');
   $('qRate').classList.toggle('hide',m!=='quick');
-  $('btnSkip').classList.toggle('hide',m!=='main'||!ses||ses.shown||!!ses.mock);
+  $('btnSkip').classList.toggle('hide',m!=='main'||!ses||ses.shown||!!ses.mock||!!ses.items[ses.i].d.v);
 }
 /* 飛ばす（正解あつかい）：分かっている問題を解かずに先へ進める。押し間違い用に、少しの間だけ取り消せる */
 let SKP=null;
@@ -1056,7 +1066,7 @@ function renderItem(){
 /* --- question --- */
 function renderQ(q){
   ses.qt0=Date.now();
-  const st=qNew(q.id)?'<span class="tag new">新規</span>':qDue(q.id)?'<span class="tag due">復習</span>':'';
+  const st=q.v?'':qNew(q.id)?'<span class="tag new">新規</span>':qDue(q.id)?'<span class="tag due">復習</span>':'';
   const c=S.cards[q.id];
   const lv=q.calc==='calc'?'<span class="tag calc">計算</span>':q.calc==='light'?'<span class="tag calc">軽い計算</span>':'<span class="tag mem">暗記</span>';
   let imgs=q.image?[q.image]:[]; if(Array.isArray(q.extraImages))imgs=imgs.concat(q.extraImages.filter(Boolean));
@@ -1064,12 +1074,12 @@ function renderQ(q){
     `<div class="qmeta"><span class="tag">${ses.i+1} / ${ses.items.length}</span>`
     +`<span class="tag">${esc(q.exam)} ${esc(q.section)}${q.sectionNo}</span>`+(String(q.section).startsWith('B')&&/[ab]$/.test(q.id)?`<span class="tag" style="background:#7c2d12;color:#fed7aa">${q.id.endsWith('a')?'(a) → 次に (b) が続きます':'(b)　(a) の続き'}</span>`:'')
     +`<span class="tag">${esc(q.field)}</span>${lv}`
-    +(ses.mock?`<span class="tag">目安${tgt(q)/60}分</span>`:st+(c?`<span class="tag">正${c.ok}／誤${c.ng}</span>`:'')+`<span class="tag prio">優先度${q.ps}・${q.tier}</span>`+(c&&c.memo?'<span class="tag memo">要検算</span>':'')+(c&&c.park?'<span class="tag">後回し中</span>':''))+`</div>`+(ses.cbt?'<div class="qtimer" id="qTimer"></div><div class="note hide" id="qOver">⏱ 時間オーバー：本番なら後回し推奨</div>':'')
+    +(ses.mock?`<span class="tag">目安${tgt(q)/60}分</span>`:st+(c?`<span class="tag">正${c.ok}／誤${c.ng}</span>`:'')+(q.v?'':`<span class="tag prio">優先度${q.ps}・${q.tier}</span>`)+(c&&c.memo?'<span class="tag memo">要検算</span>':'')+(c&&c.park?'<span class="tag">後回し中</span>':''))+`</div>`+(ses.cbt?'<div class="qtimer" id="qTimer"></div><div class="note hide" id="qOver">⏱ 時間オーバー：本番なら後回し推奨</div>':'')
     +`<div class="qtext">${fmt(q.question)}</div>`
     +imgs.map(u=>`<div class="qimg" onclick="zoom('${u}')"><img src="${u}" alt="図" loading="lazy" onerror="this.parentNode.outerHTML='&lt;div class=&quot;imgerr&quot;&gt;図の読み込みに失敗しました（ネット接続を確認してください）&lt;/div&gt;'"></div>`).join('')
-    +(ses.mock?'':`<button class="fpeek" onclick="openF('${q.id}')">📐 公式だけ見る</button>`)+`<div id="qChoices"></div>`+(ses.mock?'':`<button class="flagbtn" id="btnPark" onclick="parkQ('${q.id}')">⏭ 後回し（通常の出題から外す）</button>`)+`<div id="qResult"></div>`;
+    +(ses.mock?'':`<button class="fpeek" onclick="openF('${q.id}')">📐 公式だけ見る</button>`)+`<div id="qChoices"></div>`+(ses.mock||q.v?'':`<button class="flagbtn" id="btnPark" onclick="parkQ('${q.id}')">⏭ 後回し（通常の出題から外す）</button>`)+`<div id="qResult"></div>`;
   const box=$('qChoices');
-  const order=q.choices.map((_,i)=>i); ses.shuf=shufOn()&&canShuffle(q); if(ses.shuf) for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+  const order=q.choices.map((_,i)=>i); ses.shuf=!q.v&&shufOn()&&canShuffle(q); if(ses.shuf) for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
   ses.order=order;
   order.forEach((idx,pos)=>{ const ch=q.choices[idx];
     const b=document.createElement('button'); b.className='ch'; b.dataset.i=idx+1;
@@ -1135,14 +1145,14 @@ function gradeQ(){
   const q=ses.items[ses.i].d;
   if(ses.picked==null){alert('選択肢を選んでください。');return;}
   commitSkip(); const ok=ses.picked===q.answer; ses.shown=true; $('btnSkip').classList.add('hide'); ses.res.push({t:'q',id:q.id,ok});
-  const c=qc(q.id); c.seen++; countNew(c); let nextIv=1;
+  const c=q.v?{lv:0,seen:0,ok:0,ng:0}:qc(q.id); c.seen++; if(q.v) vRec(q,ok); else countNew(c); let nextIv=1;
   const sec=Math.round((Date.now()-(ses.qt0||Date.now()))/1000); c.sec=sec; let autoPark=false;
   if(q.calc!=='mem'){ if(ok&&sec<15) c.memo=1; else if(ok&&sec>=30) delete c.memo; }
-  if(!ok&&sec>=300&&!c.park){ c.park=1; autoPark=true; }
+  if(!ok&&sec>=300&&!c.park&&!q.v){ c.park=1; autoPark=true; }
   if(ok&&ses.label==='後回しの問題') delete c.park;
   const wasDue=!!(c.due&&c.due<=iso(today())&&c.seen>1); nextIv=schedule(c,ok); countRev(wasDue);
   { const m=pairDue(q,c); if(m!=null) nextIv=m; } delete c.qk;
-  S.recent.push(ok); if(S.recent.length>500)S.recent=S.recent.slice(-500);
+  if(!q.v) S.recent.push(ok); if(S.recent.length>500)S.recent=S.recent.slice(-500);
   const k=iso(today()); S.log[k]=(S.log[k]||0)+1; save();
 
   [...$('qChoices').children].forEach(b=>{const i=+b.dataset.i;b.disabled=true;b.classList.remove('sel');
@@ -1153,8 +1163,9 @@ function gradeQ(){
   $('qResult').innerHTML=
     `<div class="verdict ${ok?'ok':'ng'}">${ok?'正解':'不正解 — 正解は '+(ses.order.indexOf(q.answer-1)+1)+(ses.shuf?'（元の選択肢('+q.answer+')）':'')}</div>`+(ses.shuf?'<div class="legend">選択肢の順番は毎回入れ替わります。解説の (n) は元の選択肢番号です。</div>':'')+(q.calc!=='mem'&&ok&&sec<15?'<div class="note">⚡ '+sec+'秒で正解：解き方ではなく答えを覚えている可能性があります。「要検算」に入れました。次は式を立てて解いてみてください。</div>':'')+(autoPark?'<div class="note">⏭ 5分以上かかって不正解だったので「後回し」に入れました。通常の出題には出ません（その他の出題から練習できます）。</div>':'')
     +resultBody(q,{open:!ok})
-    +`<button class="flagbtn${S.flags&&S.flags[q.id]?' on':''}" id="btnFlag" onclick="toggleFlag('${q.id}')">${S.flags&&S.flags[q.id]?'🚩 あやしい印をつけました（もう一度押すと外す）':'🚩 この解説あやしい'}</button>`
-    +`<div class="srcline">次回の復習：${nextIv<=1?'明日':nextIv+'日後'}　・　${esc(q.exam)} 問${q.no}</div>`;
+    +(q.v?`<button class="btn sec sm" onclick="vMore()" style="margin-top:12px">🔀 同じ型でもう1問</button>`:
+`<button class="flagbtn${S.flags&&S.flags[q.id]?' on':''}" id="btnFlag" onclick="toggleFlag('${q.id}')">${S.flags&&S.flags[q.id]?'🚩 あやしい印をつけました（もう一度押すと外す）':'🚩 この解説あやしい'}</button>`
+    +`<div class="srcline">次回の復習：${nextIv<=1?'明日':nextIv+'日後'}　・　${esc(q.exam)} 問${q.no}</div>`);
   linkTerms($('qResult'));
   $('btnMain').textContent=ses.i===ses.items.length-1?'結果を見る':'次へ';
   // 間違えた問題は同じ回の中では出し直さない（翌日の復習に回す）
@@ -1260,10 +1271,171 @@ function finish(){
   }
   if(wrong.length) h+=`<div style="font-size:13px;color:var(--dim);margin-top:12px">間違えた問題（${wrong.length}）：`+wrong.map(q=>`${esc(q.exam)} 問${q.no}`).join('、')+'</div>';
   if(vague.length) h+=`<div style="font-size:13px;color:#fde68a;margin-top:8px">あやふやな公式（${vague.length}）：`+vague.map(f=>esc(f.q)).join('、')+'</div>';
-  if(!wrong.length&&!vague.length&&!ses.mock) h+='<div style="font-size:13px;color:var(--ok);margin-top:10px">全部できました。</div>';
+  const vw=[...new Set(qr.filter(r=>!r.ok&&QBYID[r.id]&&QBYID[r.id].v).map(r=>vName(QBYID[r.id].v)))]; if(vw.length) h+='<div style="font-size:13px;color:var(--dim);margin-top:12px">間違えた型：'+vw.map(esc).join('、')+'</div>';
+  if(!wrong.length&&!vague.length&&!ses.mock&&!vw.length) h+='<div style="font-size:13px;color:var(--ok);margin-top:10px">全部できました。</div>';
   $('resCard').innerHTML=h; renderHome(); show('result');
 }
 $('btnResHome').onclick=()=>{show('home');renderHome();};
+
+/* ===== 変化問題：過去問の型はそのままで、数値・聞く所・組合せを変えて出す ===== */
+const V3=x=>{ if(!isFinite(x)) return '—'; const a=Math.abs(x); if(a!==0&&(a>=1e6||a<1e-3)){ let e=Math.floor(Math.log10(a)), m=Number((x/Math.pow(10,e)).toPrecision(3)); if(m>=10){m/=10;e++;} return m+'×10^'+e; } return String(Number(x.toPrecision(3))); };
+const vP=a=>a[Math.floor(Math.random()*a.length)], VR=Math.sqrt(3), TRI=[[3,4,5],[6,8,10],[4,3,5],[8,6,10],[5,12,13],[12,5,13],[8,15,17]];
+/* [id, 科目, 分野, 図のまとめ, 型の名前, 公式, 値の候補, 聞き方[ {q,a,u,w:[[値,間違え方]],e} ]] */
+const VAR=[
+['vT1','理論','理論｜静電気','T_coulomb','クーロン力',['T01'],{a:[1,2,3,4,5],b:[2,3,4,6],r:[.2,.3,.4,.5,.6]},p=>({F:9e-3*p.a*p.b/p.r/p.r}),[
+ {q:p=>`真空中で、${p.a} μC と ${p.b} μC の点電荷が ${p.r} m 離れている。働く力の大きさ[N]として、最も近いものはどれか。ただし、1／(4πε0)＝9×10^9 とする。`,a:p=>p.F,u:'N',w:p=>[[p.F*p.r,'距離を2乗し忘れた値'],[p.F/2,'2で割ってしまった値'],[p.F*4,'距離を半分と取り違えた値']],e:p=>`F＝9×10^9×Q1Q2／r²\n＝9×10^9×${p.a}×10^-6×${p.b}×10^-6／${p.r}²\n＝${V3(p.F)} N`},
+ {q:p=>`真空中に ${p.a} μC と ${p.b} μC の点電荷がある。働く力が ${V3(p.F)} N のとき、電荷の間の距離[m]として、最も近いものはどれか。ただし、1／(4πε0)＝9×10^9 とする。`,a:p=>p.r,u:'m',w:p=>[[p.r*p.r,'√をとり忘れた値'],[p.r*2,'2倍の値'],[p.r/2,'半分の値']],e:p=>`r²＝9×10^9×Q1Q2／F＝${V3(p.r*p.r)}\n√をとって r＝${V3(p.r)} m`}]],
+['vT2','理論','理論｜静電気','T_cap_plate','平行板コンデンサの変化',['T03','T04'],{k:[2,3,4,.5],on:[0,1],z:[0,1,2]},p=>{const k=p.k; return {R:p.on?[1/k,1/k,1/k][p.z]:[k,1,k][p.z],O:p.on?[k,1,k][p.z]:[1/k,1/k,1/k][p.z],N:['蓄えられるエネルギー','極板間の電界の強さ',p.on?'蓄えられる電荷':'極板間の電圧'][p.z]};},[
+ {q:p=>`平行板コンデンサを直流電源で充電した。${p.on?'電源をつないだまま':'電源を切り離してから'}、極板の間隔を ${p.k} 倍にした。${p.N}は、もとの何倍になるか。`,a:p=>p.R,u:'倍',w:p=>[[p.O,p.on?'電源を切り離した場合の値':'電源をつないだままの場合の値'],[p.k*p.k,'2乗してしまった値'],[1/p.k/p.k,'2乗の逆数にしてしまった値']],e:p=>`${p.on?'電源につないだままなので、電圧Vが一定です。':'切り離した後なので、電荷Qが一定です。'}\n間隔が ${p.k} 倍で、容量Cは ${V3(1/p.k)} 倍\n${p.on?(p.z===0?'W＝(1／2)CV² なので、Cと同じ割合':p.z===1?'E＝V／d なので、間隔に反比例':'Q＝CV なので、Cと同じ割合'):(p.z===0?'W＝Q²／(2C) なので、Cに反比例':p.z===1?'E＝V／d で、Vもdも同じ割合で増えるので変わらない':'V＝Q／C なので、Cに反比例')}\n→ ${V3(p.R)} 倍`}]],
+['vT3','理論','理論｜静電気','T_cap_network','直列コンデンサの電圧',['T06','T04'],{a:[2,3,4,6],b:[1,5,8,12],V:[100,120,200,300]},p=>({v:p.V*p.b/(p.a+p.b),C:p.a*p.b/(p.a+p.b)}),[
+ {q:p=>`${p.a} μF と ${p.b} μF のコンデンサを直列にし、${p.V} V の直流電圧を加えた。${p.a} μF のコンデンサにかかる電圧[V]として、最も近いものはどれか。初期電荷は0とする。`,a:p=>p.v,u:'V',w:p=>[[p.V-p.v,'もう一方のコンデンサの電圧（抵抗と同じ分け方をした値）'],[p.V/2,'半分ずつとした値']],e:p=>`直列は電荷が同じなので、電圧は容量に反比例します。\nV＝${p.V}×${p.b}／(${p.a}＋${p.b})＝${V3(p.v)} V`},
+ {q:p=>`${p.a} μF と ${p.b} μF のコンデンサを直列にし、${p.V} V の直流電圧を加えた。全体に蓄えられるエネルギー[mJ]として、最も近いものはどれか。`,a:p=>.5*p.C*p.V*p.V/1000,u:'mJ',w:p=>[[.5*(p.a+p.b)*p.V*p.V/1000,'並列の容量で計算した値'],[p.C*p.V*p.V/1000,'1／2 を忘れた値']],e:p=>`合成容量 ${p.a}×${p.b}／(${p.a}＋${p.b})＝${V3(p.C)} μF\nW＝(1／2)CV²＝0.5×${V3(p.C)}×10^-6×${p.V}²＝${V3(.5*p.C*p.V*p.V/1000)} mJ`}]],
+['vT4','理論','理論｜静電気','T_cap_network','充電したコンデンサをつなぐ',['T04','T06'],{a:[2,4,6,10],b:[1,3,5,8],V:[60,100,120,200]},p=>({v:p.a*p.V/(p.a+p.b),L:.5*p.a*p.b/(p.a+p.b)*p.V*p.V/1000}),[
+ {q:p=>`${p.V} V に充電した ${p.a} μF のコンデンサを電源から外し、充電していない ${p.b} μF のコンデンサと並列につないだ。端子間の電圧[V]として、最も近いものはどれか。`,a:p=>p.v,u:'V',w:p=>[[p.V*p.b/(p.a+p.b),'容量を取り違えた値'],[p.V/2,'半分になるとした値'],[p.V,'変わらないとした値']],e:p=>`電荷の合計は変わりません。Q＝${p.a}×${p.V}＝${p.a*p.V} μC\nV＝Q／(C1＋C2)＝${p.a*p.V}／${p.a+p.b}＝${V3(p.v)} V`},
+ {q:p=>`${p.V} V に充電した ${p.a} μF のコンデンサを電源から外し、充電していない ${p.b} μF のコンデンサと並列につないだ。このとき失われるエネルギー[mJ]として、最も近いものはどれか。`,a:p=>p.L,u:'mJ',w:p=>[[.5*p.a*p.V*p.V/1000,'はじめのエネルギーそのもの'],[.5*(p.a+p.b)*p.v*p.v/1000,'つないだ後に残るエネルギー']],e:p=>`はじめ (1／2)×${p.a}×10^-6×${p.V}²＝${V3(.5*p.a*p.V*p.V/1000)} mJ\nつないだ後の電圧 ${V3(p.v)} V → ${V3(.5*(p.a+p.b)*p.v*p.v/1000)} mJ\n差は ${V3(p.L)} mJ`}]],
+['vT5','理論','理論｜磁気','T_parallel_force','平行な電線の力',['T08'],{a:[10,20,50,100],b:[20,40,80],r:[.1,.2,.4,.5]},p=>({F:2e-7*p.a*p.b/p.r*1000}),[
+ {q:p=>`真空中で、${p.a} A と ${p.b} A の電流が流れる長い平行な電線が ${p.r} m 離れている。1 m 当たりに働く力[mN]として、最も近いものはどれか。`,a:p=>p.F,u:'mN',w:p=>[[p.F/p.r,'距離を2乗してしまった値'],[p.F/2,'2×10^-7 の2を忘れた値'],[p.F*Math.PI,'πを余分にかけた値']],e:p=>`F＝2×10^-7×I1I2／r\n＝2×10^-7×${p.a}×${p.b}／${p.r}＝${V3(p.F)} mN`},
+ {q:p=>`真空中で、${p.a} A と ${p.b} A の電流が流れる長い平行な電線に、1 m 当たり ${V3(p.F)} mN の力が働いている。電線の間の距離[m]として、最も近いものはどれか。`,a:p=>p.r,u:'m',w:p=>[[Math.sqrt(p.r),'2乗に反比例すると考えた値'],[p.r*2,'2倍の値'],[p.r/2,'2×10^-7 の2を忘れた値']],e:p=>`r＝2×10^-7×I1I2／F\n＝2×10^-7×${p.a}×${p.b}／(${V3(p.F)}×10^-3)＝${V3(p.r)} m`}]],
+['vT6','理論','理論｜磁気','T_magcircuit','コイルのエネルギーの比',['T10'],{n:[2,3,.5],i:[2,.5,3]},p=>({R:p.n*p.n*p.i*p.i}),[
+ {q:p=>`環状鉄心に巻いたコイルの巻数を ${p.n} 倍、電流を ${p.i} 倍にした。蓄えられるエネルギーは、もとの何倍か。鉄心の磁気飽和と漏れ磁束は無視する。`,a:p=>p.R,u:'倍',w:p=>[[p.n*p.i,'2乗し忘れた値'],[p.n*p.i*p.i,'巻数を2乗し忘れた値'],[p.n*p.n*p.i,'電流を2乗し忘れた値']],e:p=>`LはN²に比例、W＝(1／2)LI² なので、WはN²×I²に比例\n${p.n}²×${p.i}²＝${V3(p.R)} 倍`}]],
+['vT7','理論','理論｜磁気','T_magcircuit','相互インダクタンス',['T10'],{a:[4,8,9,16],b:[4,9,16,25],k:[.5,.6,.8,.9]},p=>{const M=p.k*Math.sqrt(p.a*p.b); return {M,A:p.a+p.b+2*M,B:p.a+p.b-2*M};},[
+ {q:p=>`2つのコイルを直列にして合成インダクタンスを測ると ${V3(p.A)} mH、一方の向きを逆にすると ${V3(p.B)} mH だった。相互インダクタンス[mH]として、最も近いものはどれか。`,a:p=>p.M,u:'mH',w:p=>[[(p.A-p.B)/2,'2で割って止めた値'],[p.A-p.B,'差そのもの'],[(p.A+p.B)/4,'足してしまった値']],e:p=>`L1＋L2＋2M＝${V3(p.A)}、L1＋L2−2M＝${V3(p.B)}\n引くと 4M＝${V3(p.A-p.B)}、M＝${V3(p.M)} mH`},
+ {q:p=>`自己インダクタンスが ${p.a} mH と ${p.b} mH のコイルがあり、相互インダクタンスは ${V3(p.M)} mH である。結合係数として、最も近いものはどれか。`,a:p=>p.k,u:'',w:p=>[[p.k*p.k,'2乗した値'],[p.M/(p.a+p.b),'足し算で割った値'],[p.M/p.a/p.b*1,'√をとり忘れた値']],e:p=>`k＝M／√(L1L2)＝${V3(p.M)}／√(${p.a}×${p.b})＝${V3(p.k)}`}]],
+['vT8','理論','理論｜直流回路','T_dc_series_parallel','直列と並列の組合せ',['T13','T12'],{a:[2,3,4,5],b:[3,6,12],c:[6,4,12],V:[12,24,48,60]},p=>{const q=p.b*p.c/(p.b+p.c),I=p.V/(p.a+q); return {q,I,i:I*p.b/(p.b+p.c),W:I*I*p.a};},[
+ {q:p=>`${p.a} Ω の抵抗と、「${p.b} Ω と ${p.c} Ω を並列にしたもの」を直列につなぎ、${p.V} V の直流電源につないだ。${p.c} Ω の抵抗に流れる電流[A]として、最も近いものはどれか。`,a:p=>p.i,u:'A',w:p=>[[p.I,'全体の電流'],[p.I-p.i,'もう一方の抵抗の電流'],[p.V/(p.a+p.b+p.c),'全部直列とした値']],e:p=>`並列部分 ${p.b}×${p.c}／(${p.b}＋${p.c})＝${V3(p.q)} Ω\n全体の電流 ${p.V}／(${p.a}＋${V3(p.q)})＝${V3(p.I)} A\n分流 ${V3(p.I)}×${p.b}／(${p.b}＋${p.c})＝${V3(p.i)} A`},
+ {q:p=>`${p.a} Ω の抵抗と、「${p.b} Ω と ${p.c} Ω を並列にしたもの」を直列につなぎ、${p.V} V の直流電源につないだ。${p.a} Ω の抵抗の消費電力[W]として、最も近いものはどれか。`,a:p=>p.W,u:'W',w:p=>[[p.V*p.V/p.a,'電源電圧が全部かかるとした値'],[p.V*p.I,'回路全体の電力'],[p.I*p.a,'電流を2乗し忘れた値']],e:p=>`全体の電流 ${p.V}／(${p.a}＋${V3(p.q)})＝${V3(p.I)} A\nP＝I²R＝${V3(p.I)}²×${p.a}＝${V3(p.W)} W`}]],
+['vT9','理論','理論｜直流回路','T_dc_series_parallel','内部抵抗を求める',['T12'],{r:[.5,1,2],a:[3,4,5],b:[9,10,14],E:[12,20,24]},p=>({x:p.E/(p.a+p.r),y:p.E/(p.b+p.r)}),[
+ {q:p=>`内部抵抗のある直流電源に ${p.a} Ω をつなぐと ${V3(p.x)} A、${p.b} Ω をつなぐと ${V3(p.y)} A 流れた。電源の内部抵抗[Ω]として、最も近いものはどれか。`,a:p=>p.r,u:'Ω',w:p=>[[p.r*2,'2倍の値'],[(p.b-p.a)/4,'抵抗の差だけで考えた値'],[p.r/2,'半分の値']],e:p=>`起電力は同じなので ${V3(p.x)}×(${p.a}＋r)＝${V3(p.y)}×(${p.b}＋r)\nこれを解いて r＝${V3(p.r)} Ω`},
+ {q:p=>`内部抵抗のある直流電源に ${p.a} Ω をつなぐと ${V3(p.x)} A、${p.b} Ω をつなぐと ${V3(p.y)} A 流れた。電源の起電力[V]として、最も近いものはどれか。`,a:p=>p.E,u:'V',w:p=>[[p.x*p.a,'内部抵抗を忘れた値（端子電圧）'],[p.y*p.b,'もう一方の端子電圧'],[p.E*1.5,'1.5倍の値']],e:p=>`まず内部抵抗 r＝${V3(p.r)} Ω を出します。\nE＝${V3(p.x)}×(${p.a}＋${V3(p.r)})＝${V3(p.E)} V`}]],
+['vT10','理論','理論｜直流回路','T_kirchhoff','電源が2つの回路',['T16','T14'],{A:[12,20,24],B:[6,8,10],a:[2,3,4],b:[2,4,6],c:[3,4,5,6]},p=>{const v=(p.A/p.a+p.B/p.b)/(1/p.a+1/p.b+1/p.c); return {v,i:v/p.c};},[
+ {q:p=>`「${p.A} V の電源と ${p.a} Ω の直列」「${p.B} V の電源と ${p.b} Ω の直列」「${p.c} Ω の抵抗」の3つを並列につないだ。電源の＋の向きは同じである。${p.c} Ω に流れる電流[A]として、最も近いものはどれか。`,a:p=>p.i,u:'A',w:p=>[[(p.A+p.B)/(p.a+p.b+p.c),'全部直列とした値'],[p.A/(p.a+p.c),'一方の電源だけで考えた値'],[(p.A-p.B)/(p.a+p.b),'電源の間を回る電流']],e:p=>`ミルマンの定理で両端の電圧を出します。\nV＝(${p.A}／${p.a}＋${p.B}／${p.b})／(1／${p.a}＋1／${p.b}＋1／${p.c})＝${V3(p.v)} V\nI＝${V3(p.v)}／${p.c}＝${V3(p.i)} A`}]],
+['vT11','理論','理論｜交流回路','T_power_factor','RL直列回路',['T18','T19'],{t:TRI,V:[100,200,240]},p=>{const [R,X,Z]=p.t; return {R,X,Z,I:p.V/Z,P:Math.pow(p.V/Z,2)*R};},[
+ {q:p=>`抵抗 ${p.R} Ω と誘導性リアクタンス ${p.X} Ω の直列回路に、実効値 ${p.V} V の交流電圧を加えた。消費電力[W]として、最も近いものはどれか。`,a:p=>p.P,u:'W',w:p=>[[p.V*p.I,'皮相電力'],[p.I*p.I*p.X,'無効電力'],[p.V*p.V/p.R,'リアクタンスを無視した値']],e:p=>`Z＝√(${p.R}²＋${p.X}²)＝${p.Z} Ω\nI＝${p.V}／${p.Z}＝${V3(p.I)} A\nP＝I²R＝${V3(p.I)}²×${p.R}＝${V3(p.P)} W`},
+ {q:p=>`抵抗とコイルの直列回路に実効値 ${p.V} V の交流電圧を加えると、${V3(p.I)} A 流れ、消費電力は ${V3(p.P)} W だった。誘導性リアクタンス[Ω]として、最も近いものはどれか。`,a:p=>p.X,u:'Ω',w:p=>[[p.Z,'インピーダンスの値'],[p.R,'抵抗の値'],[p.Z-p.R,'引き算だけで出した値']],e:p=>`Z＝${p.V}／${V3(p.I)}＝${V3(p.Z)} Ω\nR＝P／I²＝${V3(p.R)} Ω\nX＝√(Z²−R²)＝${V3(p.X)} Ω`}]],
+['vT12','理論','理論｜交流回路','T_resonance','共振周波数',['T20'],{L:[1,2,5,10,50],C:[1,2,5,10,20]},p=>({f:1/(2*Math.PI*Math.sqrt(p.L*1e-3*p.C*1e-6))}),[
+ {q:p=>`${p.L} mH のコイルと ${p.C} μF のコンデンサ、抵抗を直列につないだ。電流が最大になる周波数[Hz]として、最も近いものはどれか。`,a:p=>p.f,u:'Hz',w:p=>[[p.f*2*Math.PI,'角周波数の値（2πで割り忘れ）'],[p.f*2,'2倍の値'],[p.f/2,'半分の値']],e:p=>`f＝1／(2π√(LC))\n＝1／(2π√(${p.L}×10^-3×${p.C}×10^-6))＝${V3(p.f)} Hz`},
+ {q:p=>`${p.L} mH のコイルにコンデンサを直列につないだところ、${V3(p.f)} Hz で電流が最大になった。コンデンサの静電容量[μF]として、最も近いものはどれか。`,a:p=>p.C,u:'μF',w:p=>[[p.C*2,'2倍の値'],[p.C/2,'半分の値'],[p.C*4,'4倍の値']],e:p=>`C＝1／((2πf)²L)\n＝1／((2π×${V3(p.f)})²×${p.L}×10^-3)＝${V3(p.C)} μF`}]],
+['vT13','理論','理論｜三相交流','T_threephase','三相の電力と電流',['T22','T23'],{t:TRI,V:[200,400],d:[0,1]},p=>{const [R,X,Z]=p.t,ip=p.d?p.V/Z:p.V/VR/Z; return {R,X,Z,ip,il:p.d?ip*VR:ip,P:3*ip*ip*R/1000,N:p.d?'Δ':'Y'};},[
+ {q:p=>`線間電圧 ${p.V} V の対称三相交流電源に、1相が抵抗 ${p.R} Ω と誘導性リアクタンス ${p.X} Ω の直列である ${p.N} 結線の負荷をつないだ。全消費電力[kW]として、最も近いものはどれか。`,a:p=>p.P,u:'kW',w:p=>[[p.d?p.P/3:p.P*3,(p.d?'Y':'Δ')+'結線として計算した値'],[p.P/3,'1相分だけの値'],[p.P*p.Z/p.R,'皮相電力の値']],e:p=>`1相の電圧は ${p.d?p.V+' V（Δは線間電圧と同じ）':p.V+'／√3＝'+V3(p.V/VR)+' V'}\n1相の電流は ${V3(p.d?p.V:p.V/VR)}／${p.Z}＝${V3(p.ip)} A\nP＝3I²R＝3×${V3(p.ip)}²×${p.R}＝${V3(p.P)} kW`},
+ {q:p=>`線間電圧 ${p.V} V の対称三相交流電源に、1相のインピーダンスが ${p.Z} Ω の ${p.N} 結線の平衡負荷をつないだ。線電流[A]として、最も近いものはどれか。`,a:p=>p.il,u:'A',w:p=>[[p.d?p.il/3:p.il*3,(p.d?'Y':'Δ')+'結線として計算した値'],[p.d?p.ip:p.V/p.Z,p.d?'相電流の値':'相電圧にし忘れた値'],[p.il*2,'2倍の値']],e:p=>p.d?`相電流 ${p.V}／${p.Z}＝${V3(p.ip)} A\n線電流は √3倍で ${V3(p.il)} A`:`相電圧 ${p.V}／√3＝${V3(p.V/VR)} V\n線電流＝相電流＝${V3(p.V/VR)}／${p.Z}＝${V3(p.il)} A`}]],
+['vT14','理論','理論｜計測・単位','T_wattmeter','二電力計法',['T30'],{a:[3,4,5,6,8],b:[0,1,2,2.5]},p=>{const P=p.a+p.b,Q=VR*(p.a-p.b); return {P,Q,c:P/Math.hypot(P,Q)};},[
+ {q:p=>`二電力計法で平衡三相負荷を測ると、2つの電力計が ${p.a} kW と ${p.b} kW を示した。負荷の力率として、最も近いものはどれか。`,a:p=>p.c,u:'',w:p=>[[p.P/Math.hypot(p.P,p.a-p.b),'√3を忘れた値'],[p.Q/Math.hypot(p.P,p.Q),'無効率の値'],[Math.min(.99,p.c+.25),'大きめの値']],e:p=>`P＝${p.a}＋${p.b}＝${V3(p.P)} kW\nQ＝√3×(${p.a}−${p.b})＝${V3(p.Q)} kvar\n力率＝P／√(P²＋Q²)＝${V3(p.c)}`},
+ {q:p=>`二電力計法で平衡三相負荷を測ると、2つの電力計が ${p.a} kW と ${p.b} kW を示した。無効電力[kvar]として、最も近いものはどれか。`,a:p=>p.Q,u:'kvar',w:p=>[[p.a-p.b,'√3を忘れた値'],[p.P,'有効電力の値'],[VR*p.P,'足し算に√3をかけた値']],e:p=>`Q＝√3×(W1−W2)＝√3×(${p.a}−${p.b})＝${V3(p.Q)} kvar`}]],
+['vT15','理論','理論｜過渡現象','T_transient','RC回路の過渡現象',['T24'],{R:[10,20,50,100],C:[2,5,10,50],E:[10,20,50,100]},p=>({t:p.R*p.C/1000,v:p.E*(1-Math.exp(-1)),i:p.E/p.R}),[
+ {q:p=>`${p.R} kΩ の抵抗と、充電されていない ${p.C} μF のコンデンサを直列にし、${p.E} V の直流電源につないだ。時定数だけ時間がたったときのコンデンサの電圧[V]として、最も近いものはどれか。`,a:p=>p.v,u:'V',w:p=>[[p.E*Math.exp(-1),'抵抗の電圧（37％）'],[p.E,'最終の値'],[p.E/2,'半分とした値']],e:p=>`時定数だけたつと、最終の値の約63.2％まで進みます。\n${p.E}×0.632＝${V3(p.v)} V`},
+ {q:p=>`${p.R} kΩ の抵抗と、充電されていない ${p.C} μF のコンデンサを直列にし、${p.E} V の直流電源につないだ。この回路の時定数[s]として、最も近いものはどれか。`,a:p=>p.t,u:'s',w:p=>[[p.t*p.E,'電圧をかけてしまった値'],[p.t*10,'桁を取り違えた値'],[p.t/10,'桁を取り違えた値']],e:p=>`τ＝RC＝${p.R}×10^3×${p.C}×10^-6＝${V3(p.t)} s\n電源の電圧は関係しません。`}]],
+['vT16','理論','理論｜計測・単位','T_meter','分流器と倍率器',['T28'],{m:[5,10,20,50],r:[2,4,9,18]},p=>({s:p.r/(p.m-1),k:(p.m-1)*p.r}),[
+ {q:p=>`内部抵抗 ${p.r} Ω の電流計の測定範囲を ${p.m} 倍にしたい。並列につなぐ分流器の抵抗[Ω]として、最も近いものはどれか。`,a:p=>p.s,u:'Ω',w:p=>[[p.r/p.m,'(m−1)をmとした値'],[p.k,'倍率器の式を使った値'],[p.s*2,'2倍の値']],e:p=>`Rs＝r／(m−1)＝${p.r}／(${p.m}−1)＝${V3(p.s)} Ω`},
+ {q:p=>`内部抵抗 ${p.r} kΩ の電圧計の測定範囲を ${p.m} 倍にしたい。直列につなぐ倍率器の抵抗[kΩ]として、最も近いものはどれか。`,a:p=>p.k,u:'kΩ',w:p=>[[p.r*p.m*1.15,'大きめの値'],[p.s,'分流器の式を使った値'],[p.k/2,'半分の値']],e:p=>`Rm＝(m−1)r＝(${p.m}−1)×${p.r}＝${V3(p.k)} kΩ`}]],
+['vT17','理論','理論｜電子回路','T_opamp_osc','オペアンプの増幅',['T27'],{a:[1,2,5,10],k:[2,3,5,8],v:[.1,.2,.5],n:[0,1]},p=>({b:p.a*p.k,o:p.n?p.v*(1+p.k):-p.v*p.k}),[
+ {q:p=>`理想的なオペアンプを使った${p.n?'非反転':'反転'}増幅回路で、入力側の抵抗が ${p.a} kΩ、帰還抵抗が ${p.b} kΩ である。入力が ${p.v} V のとき、出力電圧[V]として、最も近いものはどれか。`,a:p=>p.o,u:'V',w:p=>[[p.n?-p.v*p.k:p.v*(1+p.k),(p.n?'反転':'非反転')+'増幅の値'],[p.n?p.v*p.k:p.v*p.k,p.n?'1を足し忘れた値':'符号を間違えた値'],[-p.v*(1+p.k),'符号と式を取り違えた値']],e:p=>p.n?`非反転は 1＋Rf／Ri 倍\n${p.v}×(1＋${p.b}／${p.a})＝${V3(p.o)} V`:`反転は −Rf／Ri 倍\n${p.v}×(−${p.b}／${p.a})＝${V3(p.o)} V`}]],
+['vT18','理論','理論｜交流回路','T_waveform','ひずみ波の実効値',['T21'],{a:[2,3,4,6],b:[2,4,5,8],c:[1,2,3]},p=>({I:Math.sqrt(p.a*p.a+(p.b*p.b+p.c*p.c)/2)}),[
+ {q:p=>`電流 i＝${p.a}＋${p.b}sinωt＋${p.c}sin3ωt [A] の実効値[A]として、最も近いものはどれか。`,a:p=>p.I,u:'A',w:p=>[[Math.sqrt(p.a*p.a+p.b*p.b+p.c*p.c),'最大値のまま2乗した値'],[p.a+p.b/Math.SQRT2+p.c/Math.SQRT2,'そのまま足した値'],[p.a+p.b+p.c,'最大値を全部足した値']],e:p=>`直流はそのまま、交流は最大値／√2 を実効値にして、2乗して足します。\nI＝√(${p.a}²＋${p.b}²／2＋${p.c}²／2)＝${V3(p.I)} A`}]],
+['vP1','電力','電力｜水力','P_hydro_plant','水力発電の出力',['P01'],{Q:[10,20,30,50],H:[60,100,150,200],l:[4,5,8,10],e:[.8,.85,.9]},p=>({h:p.H-p.l,P:9.8*p.Q*(p.H-p.l)*p.e/1000}),[
+ {q:p=>`総落差 ${p.H} m、損失水頭 ${p.l} m、使用水量 ${p.Q} m³/s、水車と発電機の総合効率 ${p.e*100} ％ の水力発電所がある。出力[MW]として、最も近いものはどれか。`,a:p=>p.P,u:'MW',w:p=>[[9.8*p.Q*p.H*p.e/1000*1.12,'大きめの値'],[9.8*p.Q*p.h/1000/p.e,'効率で割ってしまった値'],[p.Q*p.h*p.e/1000,'9.8を忘れた値']],e:p=>`有効落差 ${p.H}−${p.l}＝${p.h} m\nP＝9.8QHη＝9.8×${p.Q}×${p.h}×${p.e}＝${V3(p.P)} MW`},
+ {q:p=>`総落差 ${p.H} m、損失水頭 ${p.l} m、総合効率 ${p.e*100} ％ の水力発電所が、${V3(p.P)} MW で運転している。使用水量[m³/s]として、最も近いものはどれか。`,a:p=>p.Q,u:'m³/s',w:p=>[[p.Q*p.e*p.e,'効率をかけてしまった値'],[p.Q*9.8,'9.8で割り忘れた値'],[p.Q*1.5,'1.5倍の値']],e:p=>`Q＝P／(9.8Hη)\n＝${V3(p.P)}×10^3／(9.8×${p.h}×${p.e})＝${V3(p.Q)} m³/s`}]],
+['vP2','電力','電力｜水力','P_pumped','揚水発電',['P02'],{Q:[20,40,60],H:[100,200,300],l:[5,8,10],e:[.8,.85,.9]},p=>({P:9.8*p.Q*(p.H+p.l)/p.e/1000,n:(p.H-p.l)/(p.H+p.l)*p.e*p.e*100}),[
+ {q:p=>`総落差 ${p.H} m の揚水発電所で、水を毎秒 ${p.Q} m³ くみ上げる。損失水頭 ${p.l} m、ポンプと電動機の総合効率 ${p.e*100} ％ のとき、必要な電力[MW]として、最も近いものはどれか。`,a:p=>p.P,u:'MW',w:p=>[[9.8*p.Q*(p.H-p.l)*p.e/1000,'発電の式で計算した値'],[9.8*p.Q*(p.H+p.l)*p.e/1000,'効率をかけてしまった値'],[p.P*1.4,'1.4倍の値']],e:p=>`くみ上げは損失を足して ${p.H}＋${p.l}＝${p.H+p.l} m\nP＝9.8QH／η＝9.8×${p.Q}×${p.H+p.l}／${p.e}＝${V3(p.P)} MW`},
+ {q:p=>`総落差 ${p.H} m、損失水頭は発電・揚水とも ${p.l} m の揚水発電所がある。発電側と揚水側の機器の総合効率が、どちらも ${p.e*100} ％ のとき、発電所の総合効率[％]として、最も近いものはどれか。`,a:p=>p.n,u:'％',w:p=>[[p.e*100,'片道の効率だけ'],[p.e*p.e*100*1.09,'高めの値'],[p.n*.8,'低めの値']],e:p=>`(${p.H}−${p.l})／(${p.H}＋${p.l})×${p.e}×${p.e}＝${V3(p.n)} ％\n発電は損失を引き、揚水は足します。`}]],
+['vP3','電力','電力｜火力','P_thermal_cycle','汽力発電の熱効率',['P05','N02'],{W:[5e5,1e6,2e6],H:[40000,44000],n:[36,38,40,42],s:[3,4,5]},p=>({B:3600*p.W/(p.H*p.n/100)/1000,z:p.n*(1-p.s/100)}),[
+ {q:p=>`発熱量 ${p.H} kJ/kg の重油を ${V3(p.B)} t 使って、${p.W/1000} MW・h を発電した。発電端の熱効率[％]として、最も近いものはどれか。`,a:p=>p.n,u:'％',w:p=>[[p.n*1.2,'高めの値'],[p.n*.85,'低めの値'],[p.n*.7,'かなり低い値']],e:p=>`η＝3600×電力量[kW・h]／(燃料[kg]×発熱量)\n＝3600×${p.W}／(${V3(p.B*1000)}×${p.H})＝${V3(p.n)} ％`},
+ {q:p=>`発電端の熱効率が ${p.n} ％、所内率が ${p.s} ％ の汽力発電所がある。送電端の熱効率[％]として、最も近いものはどれか。`,a:p=>p.z,u:'％',w:p=>[[p.n-p.s,'そのまま引いた値'],[p.n/(1-p.s/100),'割ってしまった値'],[p.n*p.s/10,'かけ方を間違えた値']],e:p=>`送電端＝発電端×(1−所内率)\n＝${p.n}×(1−${p.s/100})＝${V3(p.z)} ％`}]],
+['vP4','電力','電力｜火力','P_thermal_cycle','CO2の発生量',['P06'],{m:[50,100,200,500],c:[70,80,85,88]},p=>({y:p.m*p.c/100*44/12}),[
+ {q:p=>`炭素の割合が ${p.c} ％（質量）の燃料を ${p.m} t 燃やした。発生する二酸化炭素の質量[t]として、最も近いものはどれか。原子量は炭素12、酸素16とし、炭素は完全に燃えるとする。`,a:p=>p.y,u:'t',w:p=>[[p.m*44/12*1.12,'炭素の割合を考えない側の値'],[p.m*p.c/100*32/12,'酸素の質量だけの値'],[p.m*p.c/100,'炭素の質量そのもの']],e:p=>`炭素は ${p.m}×${p.c/100}＝${V3(p.m*p.c/100)} t\nC（12）→ CO2（44）なので ×44／12\n＝${V3(p.y)} t`}]],
+['vP5','電力','電力｜原子力','P_nuclear','質量欠損のエネルギー',['P07'],{m:[1,2,5,10],d:[.08,.09,.1]},p=>({E:p.m*1e-3*p.d/100*9e16/3.6e6}),[
+ {q:p=>`ウラン235 が ${p.m} g 核分裂し、${p.d} ％ の質量欠損が生じた。発生するエネルギー[kW・h]として、最も近いものはどれか。光の速さは 3×10^8 m/s とする。`,a:p=>p.E,u:'kW・h',w:p=>[[p.E*3.6,'3.6で割り忘れた値'],[p.E/10,'桁を取り違えた値'],[p.E*10,'桁を取り違えた値']],e:p=>`質量欠損 ${p.m}×10^-3×${p.d}／100＝${V3(p.m*p.d*1e-5)} kg\nE＝mc²＝${V3(p.m*p.d*1e-5*9e16)} J\n3.6×10^6 で割って ${V3(p.E)} kW・h`}]],
+['vP6','電力','電力｜新エネルギー','P_renewable','風力発電の出力',['N07'],{r:[20,30,40],v:[8,10,12],c:[.3,.4,.5]},p=>({P:.5*1.2*Math.PI*p.r*p.r*p.v**3*p.c/1000}),[
+ {q:p=>`ロータの半径が ${p.r} m の風車が、風速 ${p.v} m/s の風を受けている。パワー係数が ${p.c}、空気の密度が 1.2 kg/m³ のとき、風車の出力[kW]として、最も近いものはどれか。`,a:p=>p.P,u:'kW',w:p=>[[p.P*2,'1／2 を忘れた値'],[p.P/p.c,'パワー係数をかけ忘れた値'],[p.P/p.v,'風速を2乗にした値']],e:p=>`P＝(1／2)ρAv³Cp\n＝0.5×1.2×π×${p.r}²×${p.v}³×${p.c}＝${V3(p.P)} kW`}]],
+['vP7','電力','電力｜変電','P_short_circuit','短絡電流',['P11'],{S:[10,20,50],V:[6.6,22,66],a:[2,3,5],b:[5,7.5,10]},p=>{const I=p.S*1000/(VR*p.V); return {I,Is:I*100/(p.a+p.b)/1000,M:p.S*100/(p.a+p.b),bad:p.V<10&&p.S>20};},[
+ {q:p=>`${p.S} MV・A を基準とした％インピーダンスが、電源側 ${p.a} ％、変圧器 ${p.b} ％ である。変圧器の二次側（${p.V} kV）で三相短絡が起きたときの短絡電流[kA]として、最も近いものはどれか。`,a:p=>p.Is,u:'kA',w:p=>[[p.I*100/p.b/1000,'電源側を忘れた値'],[p.Is*VR,'√3で割り忘れた値'],[p.Is/VR,'√3で余分に割った値']],e:p=>`合計 ${p.a}＋${p.b}＝${p.a+p.b} ％\n基準電流 ${p.S}×10^6／(√3×${p.V}×10^3)＝${V3(p.I)} A\n短絡電流 ${V3(p.I)}×100／${p.a+p.b}＝${V3(p.Is)} kA`},
+ {q:p=>`${p.S} MV・A を基準とした％インピーダンスが、電源側 ${p.a} ％、変圧器 ${p.b} ％ である。変圧器の二次側の短絡容量[MV・A]として、最も近いものはどれか。`,a:p=>p.M,u:'MV・A',w:p=>[[p.S*100/p.b,'電源側を忘れた値'],[p.S*100/p.a,'変圧器を忘れた値'],[p.M/VR,'√3で割ってしまった値']],e:p=>`短絡容量＝基準容量×100／％Z\n＝${p.S}×100／(${p.a}＋${p.b})＝${V3(p.M)} MV・A`}]],
+['vP8','電力','電力｜変電','P_transformer','変圧器の負荷分担',['P15'],{A:[100,200,300],B:[100,150,400],x:[3,4,5],y:[4,5,6],L:[120,180,240]},p=>{const s=p.L*(p.A/p.x)/(p.A/p.x+p.B/p.y); return {s,bad:s>p.A||p.L-s>p.B};},[
+ {q:p=>`定格容量 ${p.A} kV・A（％インピーダンス ${p.x} ％）の変圧器Aと、${p.B} kV・A（${p.y} ％）の変圧器Bを並行運転し、${p.L} kV・A の負荷をかけた。Aの分担[kV・A]として、最も近いものはどれか。％インピーダンスは自己容量が基準で、抵抗とリアクタンスの比は等しい。`,a:p=>p.s,u:'kV・A',w:p=>[[p.L-p.s,'Bの分担'],[p.L*p.A/(p.A+p.B),'容量だけで分けた値'],[p.L*p.y/(p.x+p.y),'基準をそろえずに分けた値']],e:p=>`分担は 容量／％Z に比例します。\nA：${p.A}／${p.x}＝${V3(p.A/p.x)}、B：${p.B}／${p.y}＝${V3(p.B/p.y)}\n${p.L}×${V3(p.A/p.x)}／(${V3(p.A/p.x)}＋${V3(p.B/p.y)})＝${V3(p.s)} kV・A`}]],
+['vP9','電力','電力｜配電','P_voltage_drop','三相線路の電圧降下',['P08'],{I:[50,80,100,150],R:[.3,.5,.8],X:[.4,.6],c:[.8,.6]},p=>{const s=p.c===.8?.6:.8; return {s,v:VR*p.I*(p.R*p.c+p.X*s)};},[
+ {q:p=>`1線当たり抵抗 ${p.R} Ω、リアクタンス ${p.X} Ω の三相3線式配電線路の受電端で、力率 ${p.c}（遅れ）の平衡負荷に ${p.I} A が流れている。電圧降下[V]として、最も近いものはどれか。`,a:p=>p.v,u:'V',w:p=>[[p.v/VR,'√3を忘れた値'],[p.v*2/VR,'単相2線式の値'],[VR*p.I*(p.R*p.s+p.X*p.c),'cosとsinを取り違えた値']],e:p=>`sinθ＝${p.s}\nv＝√3I(Rcosθ＋Xsinθ)\n＝√3×${p.I}×(${p.R}×${p.c}＋${p.X}×${p.s})＝${V3(p.v)} V`}]],
+['vP10','電力','電力｜配電','P_dist_calc','損失の比',['P09'],{a:[.6,.7,.75,.8],b:[.9,.95,1],k:[1,2]},p=>({r:Math.pow(p.a/p.b,2)/p.k/p.k*100}),[
+ {q:p=>`三相3線式配電線路で、負荷の電力は同じまま、力率を ${p.a} から ${p.b} に改善し${p.k===2?'、さらに電圧を2倍にし':''}た。線路の抵抗損は、もとの何％になるか。`,a:p=>p.r,u:'％',w:p=>[[p.a/p.b/p.k*100,'2乗し忘れた値'],[100-p.r,'減った割合'],[Math.pow(p.a/p.b,2)/p.k*100*(p.k===2?1:1.3),'電圧の扱いを間違えた値']],e:p=>`同じ電力なら、電流は 電圧×力率 に反比例、損失は電流の2乗に比例\n(${p.a}／${p.b})²${p.k===2?'×(1／2)²':''}＝${V3(p.r)} ％`}]],
+['vP11','電力','電力｜配電','P_dist_calc','力率改善のコンデンサ',['P13'],{P:[200,300,500,800],m:[[.6,.8],[.6,1],[.8,1]]},p=>{const t=c=>Math.sqrt(1/c/c-1); return {a:p.m[0],b:p.m[1],x:t(p.m[0]),y:t(p.m[1]),Q:p.P*(t(p.m[0])-t(p.m[1]))};},[
+ {q:p=>`${p.P} kW、遅れ力率 ${p.a} の負荷がある。力率を ${p.b} に改善するために必要なコンデンサの容量[kvar]として、最も近いものはどれか。`,a:p=>p.Q,u:'kvar',w:p=>[[p.P*(1/p.a-1/p.b),'皮相電力の差'],[p.P*p.x*1.1,'改善前の無効電力に近い値'],[p.P*(p.b-p.a),'力率の差をかけた値']],e:p=>`改善前 ${p.P}×${V3(p.x)}＝${V3(p.P*p.x)} kvar\n改善後 ${p.P}×${V3(p.y)}＝${V3(p.P*p.y)} kvar\n差は ${V3(p.Q)} kvar`}]],
+['vP12','電力','電力｜送電','P_sag','電線のたるみ',['P12'],{W:[15,20,25],S:[100,150,200,250],T:[20,30,40,50]},p=>({D:p.W*p.S*p.S/(8*p.T*1000)}),[
+ {q:p=>`高低差のない支持点の間が ${p.S} m、電線の重さが 1 m 当たり ${p.W} N、水平張力が ${p.T} kN である。たるみ[m]として、最も近いものはどれか。`,a:p=>p.D,u:'m',w:p=>[[p.D*8/3,'8を3と取り違えた値'],[p.D*2,'8を4と取り違えた値'],[p.D/2,'半分の値']],e:p=>`D＝WS²／(8T)\n＝${p.W}×${p.S}²／(8×${p.T}×10^3)＝${V3(p.D)} m`},
+ {q:p=>`高低差のない支持点の間が ${p.S} m、電線の重さが 1 m 当たり ${p.W} N の架空電線で、たるみを ${V3(p.D)} m にしたい。水平張力[kN]として、最も近いものはどれか。`,a:p=>p.T,u:'kN',w:p=>[[p.T*2,'2倍の値'],[p.T/2,'半分の値'],[p.T*8/3,'8を3と取り違えた値']],e:p=>`T＝WS²／(8D)\n＝${p.W}×${p.S}²／(8×${V3(p.D)})＝${V3(p.T)} kN`}]],
+['vP13','電力','電力｜配電','P_single3wire','単相3線式',['P14'],{a:[20,30,40],b:[5,10,15],r:[.1,.2]},p=>({n:p.a-p.b,v:105-p.r*p.a-p.r*(p.a-p.b),w:105-p.r*p.b+p.r*(p.a-p.b)}),[
+ {q:p=>`電源が 105／210 V の単相3線式線路で、電圧線と中性線の抵抗がどれも ${p.r} Ω である。末端で一方の電圧線と中性線の間に ${p.a} A、もう一方に ${p.b} A の抵抗負荷がある。${p.a} A の負荷にかかる電圧[V]として、最も近いものはどれか。`,a:p=>p.v,d:1,u:'V',w:p=>[[105-p.r*p.a,'中性線の電圧降下を忘れた値'],[p.w,'もう一方の負荷の電圧'],[105-2*p.r*p.a,'単相2線式と考えた値']],e:p=>`中性線の電流は ${p.a}−${p.b}＝${p.n} A\n105−${p.r}×${p.a}−${p.r}×${p.n}＝${p.v.toFixed(1)} V`},
+ {q:p=>`電源が 105／210 V の単相3線式線路で、電圧線と中性線の抵抗がどれも ${p.r} Ω である。末端で一方の電圧線と中性線の間に ${p.a} A、もう一方に ${p.b} A の抵抗負荷がある。${p.b} A の負荷にかかる電圧[V]として、最も近いものはどれか。`,a:p=>p.w,d:1,u:'V',w:p=>[[105-p.r*p.b-p.r*p.n,'中性線の向きを間違えた値'],[p.v,'もう一方の負荷の電圧'],[105-p.r*p.b,'中性線を忘れた値']],e:p=>`中性線の電流 ${p.n} A は、軽い負荷の側では電圧を上げる向きに働きます。\n105−${p.r}×${p.b}＋${p.r}×${p.n}＝${p.w.toFixed(1)} V`}]],
+['vP14','電力','電力｜送電','P_underground','ケーブルの充電容量',['N05'],{c:[.2,.3,.4],L:[5,10,20],V:[22,33,66],f:[50,60]},p=>{const w=2*Math.PI*p.f*p.c*p.L*1e-6; return {I:w*p.V*1000/VR,Q:w*p.V*p.V*1000};},[
+ {q:p=>`1線当たりの静電容量が ${p.c} μF/km、長さ ${p.L} km の三相3線式ケーブルに、${p.V} kV、${p.f} Hz の電圧を加えた。無負荷の充電容量[kvar]として、最も近いものはどれか。`,a:p=>p.Q,u:'kvar',w:p=>[[p.Q/3,'1相分の値'],[p.Q*3,'線間電圧を相電圧と取り違えた値'],[p.Q/VR,'√3で割ってしまった値']],e:p=>`Q＝ωCV²（Vは線間電圧）\n＝2π×${p.f}×${V3(p.c*p.L)}×10^-6×(${p.V}×10^3)²＝${V3(p.Q)} kvar`},
+ {q:p=>`1線当たりの静電容量が ${p.c} μF/km、長さ ${p.L} km の三相3線式ケーブルに、${p.V} kV、${p.f} Hz の電圧を加えた。無負荷の充電電流[A]として、最も近いものはどれか。`,a:p=>p.I,u:'A',w:p=>[[p.I*VR,'相電圧にし忘れた値'],[p.I*3,'3倍の値'],[p.I/VR,'√3で余分に割った値']],e:p=>`I＝ωC×相電圧\n＝2π×${p.f}×${V3(p.c*p.L)}×10^-6×${p.V}×10^3／√3＝${V3(p.I)} A`}]],
+['vP15','電力','電力｜送電','P_line_calc','送電できる電力',['P10'],{V:[66,77,154],X:[10,20,40],d:[30,45,60]},p=>({P:p.V*p.V*Math.sin(p.d*Math.PI/180)/p.X}),[
+ {q:p=>`送電端と受電端の線間電圧がどちらも ${p.V} kV、1相のリアクタンスが ${p.X} Ω の三相3線式送電線がある。相差角が ${p.d}° のときの送電電力[MW]として、最も近いものはどれか。抵抗は無視する。`,a:p=>p.P,u:'MW',w:p=>[[p.V*p.V/p.X,'最大の送電電力'],[p.P*VR,'√3を余分にかけた値'],[p.P/3,'1相分の値']],e:p=>`P＝VsVrsinδ／X（Vは線間電圧）\n＝${p.V}×${p.V}×sin${p.d}°／${p.X}＝${V3(p.P)} MW`}]],
+['vP16','電力','電力｜火力','P_thermal_misc','速度調定率と負荷分担',['N21'],{A:[300,500,1000],B:[200,300,600],x:[4,5],y:[3,4],L:[50,100,150]},p=>{const a=p.A/p.x,b=p.B/p.y; return {a,b,s:p.L*a/(a+b)};},[
+ {q:p=>`定格 ${p.A} MW（速度調定率 ${p.x} ％）のA機と、定格 ${p.B} MW（${p.y} ％）のB機が並行運転している。負荷が ${p.L} MW 減ったとき、A機の出力の減少量[MW]として、最も近いものはどれか。`,a:p=>p.s,u:'MW',w:p=>[[p.L-p.s,'B機の減少量'],[p.L*p.A/(p.A+p.B),'定格だけで分けた値'],[p.L/2,'半分ずつとした値']],e:p=>`周波数の変化は両機で同じなので、分担は 定格／調定率 に比例します。\nA：${p.A}／${p.x}＝${V3(p.a)}、B：${p.B}／${p.y}＝${V3(p.b)}\n${p.L}×${V3(p.a)}／(${V3(p.a)}＋${V3(p.b)})＝${V3(p.s)} MW`}]],
+['vP17','電力','電力｜変電','P_transformer','V結線',['N08'],{S:[20,30,50,100],c:[.8,.9,1]},p=>({P:VR*p.S*p.c}),[
+ {q:p=>`定格容量 ${p.S} kV・A の単相変圧器2台をV結線にして、力率 ${p.c} の平衡三相負荷に送る。過負荷にしないで送れる最大の電力[kW]として、最も近いものはどれか。`,a:p=>p.P,u:'kW',w:p=>[[2*p.S*p.c,'2台分をそのまま足した値'],[3*p.S*p.c,'Δ結線の値'],[p.S*p.c,'1台分の値']],e:p=>`V結線の出力は1台の √3倍\n√3×${p.S}×${p.c}＝${V3(p.P)} kW`}]],
+['vP18','電力','電力｜送電','P_sag','支線の張力',['N13'],{T:[5,8,10,12],m:[[6,8],[3,4],[8,6],[5,12]]},p=>{const a=p.m[0],h=p.m[1],L=Math.hypot(a,h); return {A:a,h,L,F:p.T*L/a};},[
+ {q:p=>`電線が水平に ${p.T} kN で柱を引いている。高さ ${p.h} m の同じ点から、柱の根元より ${p.A} m 離れた地面へ支線を張った。支線の張力[kN]として、最も近いものはどれか。`,a:p=>p.F,u:'kN',w:p=>[[p.T*p.L/p.h,'高さと根開きを取り違えた値'],[p.T*p.A/p.L,'かけ算と割り算を逆にした値'],[p.T,'水平の力そのもの']],e:p=>`支線の長さ √(${p.A}²＋${p.h}²)＝${p.L} m\n水平に引く分は 根開き／長さ なので\n${p.T}×${p.L}／${p.A}＝${V3(p.F)} kN`}]],
+];
+/* 文章の変化問題：正しい文と、よくある言い換えの誤り。[科目,分野,図のまとめ,題,正しい文[],誤り[[文,直し方]]] */
+const STM=[
+['電力','電力｜火力','P_thermal_cycle','復水器と熱効率',['復水器の真空度を高くすると、熱効率は上がる','再生サイクルは、タービンの途中から抜いた蒸気で給水を温める','再熱サイクルは、高圧タービンを出た蒸気をもう一度加熱する','復水器で捨てる熱は、汽力発電の損失の中でいちばん大きい','過熱器は、飽和蒸気をさらに加熱する装置である','空気が復水器にもれて入ると、真空度は下がる'],[['冷却水の温度が上がると、復水器の真空度は高くなる','真空度は下がる'],['節炭器は、排ガスの熱で燃焼用の空気を温める装置である','温めるのは給水。空気を温めるのは空気予熱器'],['所内率が大きいほど、送電端の熱効率は高くなる','低くなる'],['再熱サイクルのおもな目的は、給水の酸素を取り除くことである','酸素を除くのは脱気器']]],
+['電力','電力｜火力','P_combined','コンバインドサイクルと環境対策',['コンバインドサイクルは、ガスタービンの排熱で蒸気を作る','コンバインドサイクルは、起動と停止が早い','外気の温度が高いと、ガスタービンの出力は下がる','ガスタービンの入口の温度が高いほど、熱効率は上がる','脱硝装置は、アンモニアを使って窒素酸化物を減らす','電気集じん器は、排ガスの中の灰を取り除く'],[['同じ出力の汽力発電と比べて、復水器の冷却水の量は多い','少ない（蒸気タービンの分担が小さいため）'],['脱硫装置は、排ガスの中の窒素酸化物を取り除く装置である','取り除くのは硫黄酸化物'],['コンバインドサイクルの熱効率は、汽力発電より低い','高い'],['貫流ボイラには、大きな蒸気ドラムがある','ドラムはない']]],
+['電力','電力｜火力','P_thermal_misc','タービン発電機',['水素は空気より軽いので、水素冷却では風損が小さくなる','水素は空気より熱をよく運ぶ','水素の純度は、爆発を防ぐために高く保つ','タービン発電機は、水車発電機より回転速度が高い','タービン発電機の回転子は、円筒形が使われる','速度調定率が小さい発電機ほど、負荷の変化を多く受け持つ'],[['水素冷却は、空気冷却より絶縁物が劣化しやすい','酸素が少ないので劣化しにくい'],['水車発電機は、タービン発電機より極数が少ない','多い（低速なので）'],['タービン発電機の短絡比は、水車発電機より大きい','小さい'],['水素冷却では、軸の部分の密封は必要ない','油などで密封する']]],
+['電力','電力｜原子力','P_nuclear','原子炉',['軽水炉では、水が減速材と冷却材を兼ねる','制御棒は、中性子を吸収して反応を調節する','沸騰水型は、原子炉の中で作った蒸気をそのままタービンへ送る','加圧水型は、蒸気発生器で二次側の蒸気を作る','軽水炉の燃料は、ウラン235を3〜5％程度に濃縮している','原子力のタービンは、火力より回転速度が低いものが多い'],[['減速材は、中性子を吸収して反応を止めるためのものである','中性子を遅くするもの。吸収するのは制御棒'],['沸騰水型には、蒸気発生器がある','あるのは加圧水型'],['原子力発電の蒸気は、火力より高温・高圧である','温度も圧力も低い'],['天然ウランに含まれるウラン235は、約7％である','約0.7％']]],
+['電力','電力｜水力','P_hydro_turbine','水車',['ペルトン水車は、高い落差に向く衝動水車である','フランシス水車は、使える落差の範囲が広い反動水車である','カプラン水車は、羽根の角度を変えられる','吸出し管は、反動水車で使われる','比速度を高くしすぎると、キャビテーションが起こりやすい','比速度は、プロペラ水車のほうがペルトン水車より大きい'],[['ペルトン水車は、低い落差で大きな流量に向く','高い落差に向く'],['キャビテーションは、水の圧力が高くなりすぎると起こる','圧力が下がって気泡ができると起こる'],['カプラン水車は、部分負荷になると効率が大きく下がる','羽根の角度を変えられるので下がりにくい'],['吸出し高さを高くすると、キャビテーションを防げる','低くすると防げる']]],
+['電力','電力｜水力','P_hydro_plant','水力発電所の設備',['サージタンクは、水撃作用の圧力を吸収する','水撃作用は、弁を閉じる時間が短いほど大きくなる','沈砂池は、水の中の砂を沈める','アーチダムは、水の力を両岸の岩盤で支える','調整池式は、1日から1週間ほどの負荷の変化に合わせる','重力ダムは、ダム自身の重さで水の力に耐える'],[['流込み式は、河川の水をためて、使う時間を調整できる','ためられないので調整できない'],['サージタンクは、水車と放水路の間に置く','圧力導水路と水圧管の間に置く'],['有効落差は、総落差に損失水頭を足したものである','引いたもの'],['ロックフィルダムは、鉄筋コンクリートで造る','岩石を積んで造る']]],
+['電力','電力｜新エネルギー','P_renewable','新エネルギー',['風車の出力は、風速の3乗に比例する','太陽電池の出力は直流である','燃料電池は、水素と酸素の反応で電気を作る','地熱発電は、天候に左右されにくい','結晶系の太陽電池は、温度が上がると出力が下がる','バイオマス発電は、植物などの有機物を燃料に使う'],[['風車の出力は、羽根の直径に比例する','直径の2乗に比例する'],['燃料電池の出力は交流である','直流'],['地熱発電の蒸気は、火力発電より高温・高圧である','温度も圧力も低い'],['パワーコンディショナは、交流を直流に変えて系統へ送る','直流を交流に変える']]],
+['電力','電力｜変電','P_substation_equip','変電所の機器',['断路器は、負荷電流が流れているときに開いてはいけない','変流器の二次側は、電流が流れている間は開放しない','計器用変圧器の二次側は、短絡してはいけない','酸化亜鉛形の避雷器は、ふだんはほとんど電流を流さない','ガス絶縁開閉装置は、設置面積を小さくできる','真空遮断器は、火災の心配が少ない'],[['ガス絶縁開閉装置の中のガスは、大気圧以下に保つ','大気圧より高くする'],['断路器は、短絡電流を切るために使う','切るのは遮断器'],['停電の操作では、断路器を開いてから遮断器を開く','遮断器を先に開く'],['SF6ガスは、地球温暖化への影響がほとんどない','影響がとても大きい']]],
+['電力','電力｜変電','P_line_calc','調相設備と送電',['電力用コンデンサは、進みの無効電力を供給する','分路リアクトルは、軽負荷のときの電圧の上昇を抑える','同期調相機は、進みも遅れも連続して調整できる','送電電圧を高くすると、同じ電力での損失は減る','線路のリアクタンスを小さくすると、安定度は上がる','フェランチ効果は、軽負荷のときに起こりやすい'],[['分路リアクトルは、重負荷のときの電圧低下を補うために使う','補うのは電力用コンデンサ'],['電力用コンデンサは、無効電力を連続的に調整できる','段階的にしか調整できない'],['フェランチ効果では、受電端の電圧が送電端より低くなる','高くなる'],['相差角が大きいほど、安定度の余裕は大きい','余裕は小さい']]],
+['電力','電力｜変電','P_transformer','変圧器の結線と運転',['Y-Y結線は、中性点を接地できる','Δ-Δ結線は、1台が故障してもV結線で運転できる','V結線の利用率は、約86.6％である','並行運転では、％インピーダンスの小さい変圧器ほど負荷が偏る','Y-Δ結線では、一次と二次の線間電圧に30°の位相差ができる','鉄損は、負荷が変わってもほぼ一定である'],[['Y-Y結線には、第3調波の問題がない','第3調波が出るので、Δの三次巻線を付けることが多い'],['変圧比が違っても、無負荷なら循環電流は流れない','無負荷でも流れる'],['V結線の出力は、同じ変圧器3台のΔ結線の約86.6％である','約57.7％（86.6％は利用率）'],['Δ-Yの変圧器とY-Yの変圧器は、並行運転できる','位相がずれるのでできない']]],
+['電力','電力｜送電','P_overhead_line','架空送電線',['コロナは、気圧が低いほど発生しやすい','多導体にすると、線路のインダクタンスは減る','架空地線の遮へい角は、小さいほどよい','アーマロッドは、支持点の近くで電線を守る','ねん架は、各相の条件をそろえるために行う','ダンパは、電線の微風振動を吸収する'],[['多導体にすると、静電容量は減る','増える'],['細い電線ほど、コロナは発生しにくい','発生しやすい'],['微風振動は、着氷した電線に強い風が当たると起こる','それはギャロッピング。微風振動は弱い一様な風'],['電磁誘導による障害は、線路の電圧が原因で起こる','電流が原因。電圧が原因なのは静電誘導'],['逆フラッシオーバを防ぐには、塔脚の接地抵抗を大きくする','小さくする']]],
+['電力','電力｜送電','P_underground','地中送電',['CVケーブルは、給油の設備が要らない','ケーブルは、架空線より静電容量が大きい','直接埋設式は、工事費が安く工期が短い','誘電体損は、電圧の2乗に比例する','マーレーループ法は、地絡した位置を探す方法である','CVTケーブルは、熱を逃がしやすい'],[['ケーブルのインダクタンスは、架空線より大きい','小さい'],['OFケーブルは、水トリーが問題になりやすい','水トリーが問題になるのはCVケーブル'],['管路式は、直接埋設式より増設や引き替えがしにくい','しやすい'],['交流の導体の抵抗は、表皮効果のため直流より小さくなる','大きくなる'],['静電容量法は、地絡した位置を探す方法である','断線の位置を探す方法']]],
+['電力','電力｜配電','P_distribution','配電方式と保護',['スポットネットワーク方式は、1回線が止まっても停電しない','6.6kVの高圧配電線は、ふつう非接地方式である','低圧バンキング方式では、カスケーディングに注意する','単相3線式の中性線には、ヒューズを入れない','柱上変圧器の一次側には、高圧カットアウトを付ける','再閉路のときは、分散型電源を先に切り離しておく'],[['樹枝状方式は、ほかの方式より信頼性が高い','低い（簡単で安い）'],['単相3線式で中性線が切れると、重い負荷の側の電圧が高くなる','高くなるのは軽い負荷の側'],['地絡は、過電流継電器だけで見つけられる','地絡電流が小さいので、地絡方向継電器などを使う'],['分散型電源からの逆潮流があると、配電線の電圧は下がる','上がる']]],
+['電力','電力｜送電','P_hvdc','直流送電',['直流送電は、周波数の違う系統をつなげる','直流送電には、安定度の問題がない','直流送電は、ケーブルでも充電電流が流れない','直流送電では、変換装置から高調波が出る','直流送電は、電線が2条で済む'],[['直流は、交流より遮断しやすい','電流が0になる瞬間がないので遮断しにくい'],['直流でつなぐと、系統の短絡容量が大きく増える','ほとんど増えない'],['短い距離なら、いつも直流送電のほうが安い','変換装置が高いので、短距離では不利']]],
+['電力','電力｜電気材料','P_materials','電気材料',['軟銅は、硬銅より導電率が高い','アルミの導電率は、銅の約61％である','けい素鋼板を薄くして重ねると、渦電流損が減る','アモルファス鉄心は、けい素鋼より鉄損が小さい','SF6は、無色・無臭で燃えない気体である','固体の絶縁物の中の空隙は、部分放電の原因になる'],[['硬銅線は、曲げやすいのでケーブルの導体に使う','ケーブルに使うのは軟銅線'],['アモルファス鉄心は、飽和磁束密度が高いので小形になる','低いので大形になる'],['絶縁油は、引火点が低いほどよい','高いほどよい'],['SF6は、空気より軽い','重い'],['導体の抵抗は、温度が上がると小さくなる','金属では大きくなる']]],
+['理論','理論｜電子回路','T_semiconductor','半導体とダイオード',['n形半導体の多数キャリアは、電子である','ほう素を入れると、p形半導体になる','pn接合に逆向きの電圧をかけると、空乏層が広がる','定電圧ダイオードは、逆方向の電圧で使う','発光ダイオードは、順方向の電流で光る','半導体は、温度が上がると抵抗率が下がる'],[['可変容量ダイオードは、逆電圧を大きくすると容量が増える','減る'],['りんを入れると、正孔が多数キャリアになる','りんは5価なので、電子が多数キャリア'],['ホトダイオードは、光が当たると電流が減る','増える'],['真性半導体は、不純物を多く入れた半導体である','不純物をほとんど含まない半導体']]],
+['理論','理論｜電子回路','T_fet_tr','トランジスタとFET',['FETは、ゲートの電圧で電流を制御する','バイポーラトランジスタは、ベース電流で制御する','エミッタ接地は、入力と出力の位相が反対になる','エミッタホロワの電圧増幅度は、約1である','FETの入力インピーダンスは、とても高い','nチャネルFETのキャリアは、電子である'],[['エミッタホロワの出力インピーダンスは、高い','低い'],['FETは、多数キャリアと少数キャリアの両方で動く','多数キャリアだけで動く'],['エンハンスメント形は、ゲート電圧が0Vのとき電流がよく流れる','流れない'],['エミッタ電流は、コレクタ電流からベース電流を引いたものである','足したもの']]],
+['理論','理論｜電子回路','T_amplifier','増幅と発振',['負帰還をかけると、増幅度は下がる','負帰還をかけると、周波数の帯域は広がる','発振を続けるには、1周の増幅が1以上必要である','理想のオペアンプの入力インピーダンスは、無限大である','ボルテージホロワの増幅度は、1である'],[['負帰還をかけると、ひずみは大きくなる','小さくなる'],['発振回路は、負帰還を使う','正帰還を使う'],['理想のオペアンプの出力インピーダンスは、無限大である','0'],['増幅度100倍は、20 dBである','電圧なら40 dB']]],
+['理論','理論｜計測・単位','T_meter','指示計器',['可動コイル形は、直流の測定に使う','可動鉄片形は、交流の実効値を示す','整流形は、正弦波以外では誤差が出る','電圧計の内部抵抗は、大きいほどよい','分流器は、電流計と並列につなぐ','静電形は、高い電圧の測定に使う'],[['電流計の内部抵抗は、大きいほどよい','小さいほどよい'],['電流力計形は、直流には使えない','直流にも交流にも使える'],['倍率器は、電圧計と並列につなぐ','直列につなぐ'],['熱電形は、直流にしか使えない','交流や高い周波数にも使える']]],
+['理論','理論｜静電気','T_field_potential','電界と電位',['電気力線は、正の電荷から出て負の電荷に入る','導体の内部の電界は、0である','電気力線は、導体の表面に垂直に出入りする','等電位面と電気力線は、直角に交わる','導体の電荷は、表面に集まる','電気力線が密なところほど、電界は強い'],[['2本の電気力線は、交わることがある','交わらない'],['帯電した導体の内部の電位は、いつも0である','表面と同じ電位'],['電荷を運ぶ仕事は、通る道すじで変わる','始点と終点だけで決まる'],['比誘電率の大きい物質で満たすと、同じ電荷が作る電界は強くなる','弱くなる']]],
+['理論','理論｜磁気','T_magcircuit','磁気と磁性体',['磁気抵抗は、磁路の長さに比例する','自己インダクタンスは、巻数の2乗に比例する','ヒステリシスループの面積は、1周の損失を表す','永久磁石には、保磁力の大きい材料が向く','鉄心にすき間を作ると、磁気抵抗は大きくなる'],[['磁気抵抗は、断面積に比例する','反比例する'],['電磁石の鉄心には、保磁力の大きい材料が向く','小さい材料が向く'],['磁束の単位は、テスラである','ウェーバ。テスラは磁束密度'],['強磁性体で囲むと、内側の磁界は強くなる','弱くなる（磁気遮へい）']]],
+];
+
+let vN=0;
+const vAll=s=>VAR.filter(t=>t[1]===s).map(t=>t[0]).concat(STM.map((x,i)=>x[0]===s?'s'+i:null).filter(Boolean));
+const vName=id=>id[0]==='s'?STM[+id.slice(1)][3]:VAR.find(t=>t[0]===id)[4];
+const vOk=id=>!!(S.vs&&S.vs[id]&&S.vs[id][2]);
+/* 数値を変えた計算問題を1問作る */
+function vCalc(t){
+  let p; do{ p={}; for(const k in t[6]) p[k]=vP(t[6][k]); Object.assign(p,t[7](p)); }while(p.bad);
+  const m=vP(t[8]), a=m.a(p), sh=x=>m.d?x.toFixed(1):V3(x), far=(x,y)=>m.d?Math.abs(x-y)>=.4:(m.u===''?Math.abs(x-y)>=.04:Math.abs(x-y)>=.05*Math.max(Math.abs(x),Math.abs(y)));
+  const L=[[a,'']], ok=v=>isFinite(v)&&v!==0&&!(m.u===''&&(v<=0||v>=1))&&!(m.u==='％'&&a<100&&v>=100)&&L.every(x=>far(x[0],v)&&sh(x[0])!==sh(v));
+  const W=shuffle(m.w(p).slice()).map(w=>[w[0],/高め|低め|大きめ|小さめ|かなり|倍の値$|半分の値$/.test(w[1])?'':w[1]]), fl=(m.d?[1.5,-1.5,3,-3,4.5,-4.5,6,-6]:m.u===''?[.97,.92,.87,.8,.7,.6,.5,.4,.3,.2,.12]:[1.25,.8,1.5,.65,2,.5,2.6,.4,3.3,.3,4.2,.2]).map(x=>[m.d?a+x:m.u===''?x:a*x,'']);
+  // 正解の位置が真ん中に偏らないように、先に「何番目に大きいか」を決めてから、小さい値と大きい値を集める
+  let lo=Math.floor(Math.random()*5), hi=4-lo; const near=fl.sort((x,y)=>Math.abs(x[0]-a)-Math.abs(y[0]-a)), take=(l,free)=>l.forEach(w=>{ if(L.length>=5||!ok(w[0])) return; const s=w[0]<a; if(free||(s?lo:hi)>0){ L.push(w); if(s) lo--; else hi--; } });
+  take(W); take(near); take(W,1); take(near,1);
+  L.sort((x,y)=>x[0]-y[0]); const n=L.findIndex(x=>x[0]===a)+1, o=L.map((x,i)=>x[1]?`(${i+1}) ${sh(x[0])} は、${x[1]}です。`:'').filter(Boolean).join('\n');
+  return vMk(t[0],t[1],t[2],t[3],'calc',t[5],m.q(p),L.map(x=>sh(x[0])),n,`【最短で答える】\n${m.e(p)}\n→ 答え (${n})\n${o?'【ほかの選択肢】\n'+o+'\n':''}【もとの型】\n「${t[4]}」です。過去問の数値と聞き方を変えています。\nしたがって (${n})。`);
+}
+/* 正しい文と誤りの文を組み合わせた文章問題を1問作る */
+function vText(i){
+  const s=STM[i], T=shuffle(s[4].slice()), F=shuffle(s[5].slice()), wr=F.length<4||Math.random()<.65;
+  const l=shuffle(wr?T.slice(0,4).map(x=>[x,1,'']).concat([[F[0][0],0,F[0][1]]]):F.slice(0,4).map(x=>[x[0],0,x[1]]).concat([[T[0],1,'']])), n=l.findIndex(x=>x[1]===(wr?0:1))+1;
+  return vMk('s'+i,s[0],s[1],s[2],'mem',[],`${s[3]}に関する記述として、${wr?'誤っているもの':'正しいもの'}はどれか。`,l.map(x=>x[0]+'。'),n,`【最短で答える】\n${wr?`(${n}) が誤りです。正しくは「${l[n-1][2]}」です。`:`正しいのは (${n}) です。ほかの4つは、どれも一部が入れ替わっています。`}\n→ 答え (${n})\n【くわしい解き方】\n${l.map((x,j)=>`(${j+1}) ${x[1]?'正しい。':'誤り。正しくは「'+x[2]+'」。'}`).join('\n')}\nしたがって (${n})。`);
+}
+function vMk(tid,s,fd,fk,calc,rel,question,choices,answer,explanation){ const q={id:'V'+tid+'_'+(++vN),v:tid,subject:s,exam:'変化問題',no:'',section:'',sectionNo:'',field:fd,figKey:fk,question,choices,answer,explanation,calc,rel,tier:'',ps:0,source:''}; QBYID[q.id]=q; return q; }
+const vMake=id=>id[0]==='s'?vText(+id.slice(1)):vCalc(VAR.find(t=>t[0]===id));
+function vRec(q,ok){ S.vs=S.vs||{}; const r=S.vs[q.v]=S.vs[q.v]||[0,0,0]; r[ok?0:1]++; r[2]=ok?1:0; }
+/* まだ解いていない型、間違えた型を先に出す。計算と文章を混ぜる */
+function vStart(s,n,only){
+  const w=id=>{ const r=(S.vs||{})[id]; return (r?(r[2]?2+r[0]*.3:-1):0)+Math.random()*.9; };
+  let ids=vAll(s).filter(id=>!only||(S.vs&&S.vs[id]&&!S.vs[id][2])).sort((a,b)=>w(a)-w(b)); if(!ids.length) return false;
+  const c=ids.filter(x=>x[0]!=='s'), t=ids.filter(x=>x[0]==='s'), nc=only?n:Math.round(n*(s==='理論'?.7:.5)); ids=c.slice(0,nc).concat(t.slice(0,n-Math.min(nc,c.length)));
+  start(shuffle(ids).map(id=>({t:'q',d:vMake(id),gated:true})),{label:'変化問題 '+s}); return true;
+}
+function vMore(){ const it=ses.items[ses.i]; ses.items.splice(ses.i+1,0,{t:'q',d:vMake(it.d.v),gated:true}); nextItem(); }
+function renderVar(){ const el=$('varNote'); if(!el) return; const f=s=>{ const l=vAll(s); return s+' <b>'+l.filter(vOk).length+'</b>／'+l.length+'型'; }; el.innerHTML='できた型：'+f('理論')+'　'+f('電力'); const ng=['理論','電力'].reduce((a,s)=>a+vAll(s).filter(id=>S.vs&&S.vs[id]&&!S.vs[id][2]).length,0); $('vNg').classList.toggle('hide',!ng); $('vNg').textContent='間違えた型だけ（'+ng+'型）'; }
+$('vT').onclick=()=>vStart('理論',10); $('vP').onclick=()=>vStart('電力',10);
+$('vNg').onclick=()=>{ const l=['理論','電力'].flatMap(s=>vAll(s)).filter(id=>S.vs&&S.vs[id]&&!S.vs[id][2]); start(shuffle(l).slice(0,10).map(id=>({t:'q',d:vMake(id),gated:true})),{label:'変化問題'}); };
 
 /* ===== MODES ===== */
 $('mTrain').onclick=()=>{
@@ -1473,12 +1645,12 @@ const n2d=n=>{if(n==null)return null;const t=new Date((n+DAY0)*86400000);return 
 function packState(st){
   const pc=o=>{const r={};for(const k in o){const c=o[k];r[k]=[c.lv||0,d2n(c.due),c.seen||0,c.ok||0,c.ng||0,(c.park?1:0)|(c.memo?2:0),c.st||0,d2n(c.ls),c.ws||0,c.qk||0];}return r;};
   return {v:1,e:st.examDate,m:st.minutes,g:st.gate===false?0:1,c:pc(st.cards||{}),f:pc(st.fcards||{}),
-          l:st.log||{},r:(st.recent||[]).slice(-500).map(x=>x?1:0).join(''),k:st.mocks||[],x:st.flags||{},w:st.newW,h:st.newH,rw:st.revW,rh:st.revH,qr:st.qrev,rg:st.range||0,bk:st.booked||0,rl:st.rlog||{},nl:st.nlog||{},sa:st.setAt||0,bs:st.bases||{},u:st.updatedAt||Date.now()};
+          l:st.log||{},r:(st.recent||[]).slice(-500).map(x=>x?1:0).join(''),k:st.mocks||[],x:st.flags||{},w:st.newW,h:st.newH,rw:st.revW,rh:st.revH,qr:st.qrev,rg:st.range||0,bk:st.booked||0,rl:st.rlog||{},nl:st.nlog||{},vs:st.vs||{},sa:st.setAt||0,bs:st.bases||{},u:st.updatedAt||Date.now()};
 }
 function unpackState(p){
   const uc=o=>{const r={};for(const k in o){const a=o[k];r[k]={lv:a[0],due:n2d(a[1]),seen:a[2],ok:a[3],ng:a[4]}; if(a[5]&1) r[k].park=1; if(a[5]&2) r[k].memo=1; if(a[6]) r[k].st=a[6]; if(a[7]!=null) r[k].ls=n2d(a[7]); if(a[8]) r[k].ws=a[8]; if(a[9]) r[k].qk=1;}return r;};
   return {examDate:p.e||DEFAULTS.examDate,minutes:p.m||60,gate:p.g!==0,cards:uc(p.c||{}),fcards:uc(p.f||{}),
-          log:p.l||{},flags:p.x||{},recent:String(p.r||'').split('').map(x=>x==='1'),mocks:p.k||[],newW:(p.w!=null?p.w:DEFAULTS.newW),revW:(p.rw!=null?p.rw:DEFAULTS.revW),revH:(p.rh!=null?p.rh:DEFAULTS.revH),booked:p.bk||0,rlog:p.rl||{},nlog:p.nl||{},qrev:(p.qr!=null?p.qr:1),range:p.rg||0,setAt:p.sa||0,bases:(p.bs&&!p.bs.key?p.bs:{}),newH:(p.h!=null?p.h:DEFAULTS.newH),updatedAt:p.u||0};
+          log:p.l||{},flags:p.x||{},recent:String(p.r||'').split('').map(x=>x==='1'),mocks:p.k||[],newW:(p.w!=null?p.w:DEFAULTS.newW),revW:(p.rw!=null?p.rw:DEFAULTS.revW),revH:(p.rh!=null?p.rh:DEFAULTS.revH),booked:p.bk||0,rlog:p.rl||{},nlog:p.nl||{},vs:p.vs||{},qrev:(p.qr!=null?p.qr:1),range:p.rg||0,setAt:p.sa||0,bases:(p.bs&&!p.bs.key?p.bs:{}),newH:(p.h!=null?p.h:DEFAULTS.newH),updatedAt:p.u||0};
 }
 const b64u=u8=>{let s='';const CH=0x8000;for(let i=0;i<u8.length;i+=CH)s+=String.fromCharCode.apply(null,u8.subarray(i,i+CH));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');};
 const unb64u=t=>{t=t.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';const b=atob(t);const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;};
