@@ -102,6 +102,8 @@ button{font-family:inherit;font-size:16px;cursor:pointer;border:none;border-radi
 .fs.glr{padding:10px 12px;font-size:14px;line-height:1.7} .glr b{display:block;color:var(--form)}
 .lap{margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);font-size:13px} .lap .lh{font-weight:700;color:var(--accent);margin-bottom:6px}
 .lr{display:grid;grid-template-columns:36px 1fr 74px;gap:10px;align-items:center;margin:5px 0} .lr span:last-child{text-align:right;color:var(--dim)} .lr b{color:var(--fg)} .lb{height:9px;border-radius:9px;background:var(--line);overflow:hidden} .lb i{display:block;height:100%;background:var(--accent);border-radius:9px} .lt{margin-top:8px;color:var(--dim)} .lt b{color:var(--fg)}
+.st{display:grid;grid-template-columns:26px 1fr;gap:10px;padding:11px 0;border-top:1px solid var(--line)} .st:first-child{border-top:0;padding-top:2px} .sc{width:22px;height:22px;border-radius:50%;border:2px solid var(--accent);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;box-sizing:border-box} .st.done .sc{background:var(--ok);border-color:var(--ok);color:#04120a} .stt{font-size:15px;font-weight:700} .st.done .stt{color:var(--dim)} .sts{font-size:13px;line-height:1.7;color:var(--dim);margin-top:3px} .sts b{color:var(--fg)}
+.sf{display:flex;gap:8px;margin-top:8px} .sf input{flex:1;min-width:0;background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:9px;font-size:15px} .sf .btn{flex:0 0 auto;margin:0;width:auto;padding:10px 14px} .lk{background:none;border:0;color:var(--accent);text-decoration:underline;font-size:13px;padding:2px}
 .fpeek{display:block;margin:4px 0 12px auto;padding:8px 14px;font-size:13.5px;font-weight:700;background:transparent;color:var(--form);border:1px solid var(--form);border-radius:999px}
 .fsheet{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.55);display:flex;justify-content:center;align-items:flex-end} .fsheet.hide{display:none}
 .fsin{background:var(--bg);width:100%;max-width:760px;height:92vh;border-radius:18px 18px 0 0;padding:14px 14px 0;display:flex;flex-direction:column;box-sizing:border-box}
@@ -244,6 +246,7 @@ sup{font-size:.72em}
 
 <!-- ===== HOME ===== -->
 <div id="home">
+  <div class="card" id="stratCard"><h2>合格までの作戦</h2><div id="stratBody"></div></div>
   <div class="card">
     <h2>科目</h2>
     <div class="row" id="subjRow">
@@ -492,7 +495,7 @@ const FMAP = {}; FORMULAS.forEach(f=>FMAP[f.id]=f);
 
 
 const KEY='denken3_v1';
-const DEFAULTS={examDate:'2027-02-04',minutes:60,gate:true,newW:15,newH:25,revW:20,revH:40,qrev:1,range:0,rlog:{},nlog:{},setAt:0,bases:{},cards:{},fcards:{},log:{},recent:[],mocks:[],flags:{},updatedAt:0};
+const DEFAULTS={examDate:'2027-02-04',minutes:60,gate:true,newW:15,newH:25,revW:20,revH:40,qrev:1,range:0,booked:0,rlog:{},nlog:{},setAt:0,bases:{},cards:{},fcards:{},log:{},recent:[],mocks:[],flags:{},updatedAt:0};
 let S=load();
 function load(){
   try{ const r=JSON.parse(localStorage.getItem(KEY)); if(r&&typeof r==='object') return Object.assign({},DEFAULTS,r); }catch(e){}
@@ -538,6 +541,7 @@ function mergeStates(a,b){
   out.gate = sNewer ? gb : ga;
   out.newW = sNewer ? (b.newW!=null?b.newW:a.newW) : (a.newW!=null?a.newW:b.newW);
   out.qrev = sNewer ? (b.qrev!=null?b.qrev:a.qrev) : (a.qrev!=null?a.qrev:b.qrev); if(out.qrev==null) out.qrev=1;
+  out.booked = sNewer ? (b.booked||0) : (a.booked||0);
   out.range = sNewer ? (b.range!=null?b.range:a.range) : (a.range!=null?a.range:b.range); if(out.range==null) out.range=0;
   out.revW = sNewer ? (b.revW!=null?b.revW:a.revW) : (a.revW!=null?a.revW:b.revW);
   out.revH = sNewer ? (b.revH!=null?b.revH:a.revH) : (a.revH!=null?a.revH:b.revH);
@@ -691,7 +695,34 @@ function show(v){['home','quiz','result','flist','summ'].forEach(x=>$(x).classLi
   $('foot').classList.toggle('hide',v!=='quiz'); window.scrollTo(0,0);}
 
 /* ===== HOME ===== */
-function renderHome(){
+/* 合格までの作戦：予約 → 計画 → 毎日の最低ライン → 本番演習 */
+const PLAN_REC={date:'2027-02-25',range:400,newW:5,newH:10}, BOOK_END='2027-01-07', MOCK_FROM='2027-01-25', MIN_NEW=5;
+const mdw=k=>{ const d=new Date(k+'T00:00:00'); return (d.getMonth()+1)+'/'+d.getDate()+'（'+WD[d.getDay()]+'）'; };
+function stratMock(s){ const l=(S.mocks||[]).filter(m=>m.s===s&&m.date>='2026-12-26'); const m=l[l.length-1]; return m?{p:Math.round(m.score/m.n*100),d:m.date}:null; }
+function renderStrat(){
+  const el=$('stratBody'); if(!el) return; const k=iso(today()), dl=Math.round((new Date(BOOK_END+'T00:00:00')-today())/86400000);
+  const row=(done,t,s,btn)=>'<div class="st '+(done?'done':'')+'"><span class="sc">'+(done?'✓':'')+'</span><div><div class="stt">'+t+'</div>'+(s?'<div class="sts">'+s+'</div>':'')+(btn||'')+'</div></div>';
+  let h='';
+  h+=S.booked?row(true,'CBTを予約した','受験日：'+mdw(S.examDate)+'　<button class="lk" data-a="unbook">変更する</button>')
+    :row(false,'CBTを予約する',dl>=0?'締切は <b>1/7（木）23:59</b>（あと'+dl+'日）。<b>受けない科目も含めて4科目とも予約が必要</b>です。科目ごとに別の日にできます。おすすめは2月後半です。':'予約の締切（1/7）を過ぎています。','<div class="sf"><input type="date" id="stDate" value="'+(S.examDate>'2027-02-04'?S.examDate:PLAN_REC.date)+'" min="2027-02-04" max="2027-02-28"><button class="btn sm" data-a="book">この日で予約した</button></div><div class="sts">日を分けるときは、理論と電力のうち、あとに受ける日を入れてください。予約の変更は試験日の3日前までです。</div>');
+  const okP=S.range>0&&S.examDate>'2027-02-04'&&(S.newW||0)>0;
+  h+=okP?row(true,'計画を合わせた','優先度の高い'+S.range+'問・新しい問題 平日'+S.newW+'問／土日'+(S.newH||'おまかせ')+'問・受験日 '+mdw(S.examDate))
+    :row(false,'計画を合わせる','受験日 '+mdw(S.booked?S.examDate:PLAN_REC.date)+'・優先度の高い400問・新しい問題は平日5問／土日10問にします。','<button class="btn sm" data-a="plan" style="margin-top:8px">この計画にする</button>');
+  const nw=(S.nlog||{})[k]||0; h+=row(nw>=MIN_NEW,'今日の最低ライン：新しい問題 '+Math.min(nw,MIN_NEW)+'／'+MIN_NEW+'問',nw>=MIN_NEW?'今日はもう十分です。続けるなら「今日の分」へ。':'時間がない日は、これだけで大丈夫です。',nw>=MIN_NEW?'':'<button class="btn sm" data-a="min" style="margin-top:8px">'+(MIN_NEW-nw)+'問だけ解く</button>');
+  const mt=stratMock('理論'), mp=stratMock('電力'), sc=(s,m)=>s+' '+(m?'<b>'+m.p+'点</b>（'+mdw(m.d)+'）':'まだ'), lo=[mt,mp].filter(Boolean).map(m=>m.p), low=lo.length?Math.min(...lo):null;
+  const adv=low==null?'':(low>=70?'順調です。このまま続けましょう。':low>=60?'合格ラインの上です。取りこぼしたS・Aの問題を復習しましょう。':'範囲を300問に絞って、復習を増やすのがおすすめです。');
+  const on=k>=MOCK_FROM||low!=null;
+  h+=row(!!(mt&&mp),'本番演習を1回ずつ解く（1/25〜1/31ごろ）',sc('理論',mt)+'　'+sc('電力',mp)+(adv?'<br>'+adv:''),on?'<div class="row" style="margin-top:8px"><button class="btn sec sm" data-a="mT">🏁 理論</button><button class="btn sec sm" data-a="mP">🏁 電力</button></div>'+(low!=null&&low<60&&S.range!==300?'<button class="btn sm" data-a="r300" style="margin-top:8px">範囲を300問にする</button>':''):'');
+  el.innerHTML=h;
+  el.querySelectorAll('[data-a]').forEach(x=>x.onclick=()=>{ const a=x.dataset.a, set=()=>{ S.setAt=Date.now(); save(); renderHome(); };
+    if(a==='book'){ const v=$('stDate').value; if(!v||v<'2027-02-04'||v>'2027-02-28'){ alert('受験日は2/4〜2/28の間で入れてください。'); return; } S.booked=1; S.examDate=v; set(); }
+    else if(a==='unbook'){ S.booked=0; set(); }
+    else if(a==='plan'){ if(!S.booked) S.examDate=PLAN_REC.date; S.range=PLAN_REC.range; S.newW=PLAN_REC.newW; S.newH=PLAN_REC.newH; set(); }
+    else if(a==='r300'){ S.range=300; set(); }
+    else if(a==='min'){ const l=pickNew(newPool(),MIN_NEW-nw); if(l.length) start(l.map(d=>({t:'q',d})),{label:'今日の最低ライン'}); else alert('新しい問題は、ひととおり解き終わっています。'); }
+    else if(a==='mT') startCBT('理論'); else if(a==='mP') startCBT('電力'); });
+}
+function renderHome(){ try{ renderStrat(); }catch(e){}
   const dl=daysLeft();
   $('cdDays').textContent=dl>=0?dl:'0';
   $('cdDate').innerHTML=`試験日 ${S.examDate}<br>${dl<0?'（日付を更新してください）':'まで'}`;
@@ -1212,7 +1243,7 @@ function finish(){
       schedule(c,r.ok);
       S.recent.push(r.ok);});
     const k=iso(today()); S.log[k]=(S.log[k]||0)+n;
-    S.mocks.push({date:iso(today()),score:ok,n}); save();
+    S.mocks.push(ses.cbt?{date:iso(today()),score:ok,n,s:ses.cbt}:{date:iso(today()),score:ok,n}); save();
   }
   const wrong=qr.filter(r=>!r.ok).map(r=>ALL_Q.find(q=>q.id===r.id)).filter(Boolean);
   const vague=fr.filter(r=>!r.ok).map(r=>FMAP[r.id]).filter(Boolean);
@@ -1442,12 +1473,12 @@ const n2d=n=>{if(n==null)return null;const t=new Date((n+DAY0)*86400000);return 
 function packState(st){
   const pc=o=>{const r={};for(const k in o){const c=o[k];r[k]=[c.lv||0,d2n(c.due),c.seen||0,c.ok||0,c.ng||0,(c.park?1:0)|(c.memo?2:0),c.st||0,d2n(c.ls),c.ws||0,c.qk||0];}return r;};
   return {v:1,e:st.examDate,m:st.minutes,g:st.gate===false?0:1,c:pc(st.cards||{}),f:pc(st.fcards||{}),
-          l:st.log||{},r:(st.recent||[]).slice(-500).map(x=>x?1:0).join(''),k:st.mocks||[],x:st.flags||{},w:st.newW,h:st.newH,rw:st.revW,rh:st.revH,qr:st.qrev,rg:st.range||0,rl:st.rlog||{},nl:st.nlog||{},sa:st.setAt||0,bs:st.bases||{},u:st.updatedAt||Date.now()};
+          l:st.log||{},r:(st.recent||[]).slice(-500).map(x=>x?1:0).join(''),k:st.mocks||[],x:st.flags||{},w:st.newW,h:st.newH,rw:st.revW,rh:st.revH,qr:st.qrev,rg:st.range||0,bk:st.booked||0,rl:st.rlog||{},nl:st.nlog||{},sa:st.setAt||0,bs:st.bases||{},u:st.updatedAt||Date.now()};
 }
 function unpackState(p){
   const uc=o=>{const r={};for(const k in o){const a=o[k];r[k]={lv:a[0],due:n2d(a[1]),seen:a[2],ok:a[3],ng:a[4]}; if(a[5]&1) r[k].park=1; if(a[5]&2) r[k].memo=1; if(a[6]) r[k].st=a[6]; if(a[7]!=null) r[k].ls=n2d(a[7]); if(a[8]) r[k].ws=a[8]; if(a[9]) r[k].qk=1;}return r;};
   return {examDate:p.e||DEFAULTS.examDate,minutes:p.m||60,gate:p.g!==0,cards:uc(p.c||{}),fcards:uc(p.f||{}),
-          log:p.l||{},flags:p.x||{},recent:String(p.r||'').split('').map(x=>x==='1'),mocks:p.k||[],newW:(p.w!=null?p.w:DEFAULTS.newW),revW:(p.rw!=null?p.rw:DEFAULTS.revW),revH:(p.rh!=null?p.rh:DEFAULTS.revH),rlog:p.rl||{},nlog:p.nl||{},qrev:(p.qr!=null?p.qr:1),range:p.rg||0,setAt:p.sa||0,bases:(p.bs&&!p.bs.key?p.bs:{}),newH:(p.h!=null?p.h:DEFAULTS.newH),updatedAt:p.u||0};
+          log:p.l||{},flags:p.x||{},recent:String(p.r||'').split('').map(x=>x==='1'),mocks:p.k||[],newW:(p.w!=null?p.w:DEFAULTS.newW),revW:(p.rw!=null?p.rw:DEFAULTS.revW),revH:(p.rh!=null?p.rh:DEFAULTS.revH),booked:p.bk||0,rlog:p.rl||{},nlog:p.nl||{},qrev:(p.qr!=null?p.qr:1),range:p.rg||0,setAt:p.sa||0,bases:(p.bs&&!p.bs.key?p.bs:{}),newH:(p.h!=null?p.h:DEFAULTS.newH),updatedAt:p.u||0};
 }
 const b64u=u8=>{let s='';const CH=0x8000;for(let i=0;i<u8.length;i+=CH)s+=String.fromCharCode.apply(null,u8.subarray(i,i+CH));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');};
 const unb64u=t=>{t=t.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';const b=atob(t);const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;};
