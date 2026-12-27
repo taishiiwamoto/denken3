@@ -105,6 +105,11 @@ button{font-family:inherit;font-size:16px;cursor:pointer;border:none;border-radi
 .st{display:grid;grid-template-columns:26px 1fr;gap:10px;padding:11px 0;border-top:1px solid var(--line)} .st:first-child{border-top:0;padding-top:2px} .sc{width:22px;height:22px;border-radius:50%;border:2px solid var(--accent);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;box-sizing:border-box} .st.done .sc{background:var(--ok);border-color:var(--ok);color:#04120a} .stt{font-size:15px;font-weight:700} .st.done .stt{color:var(--dim)} .sts{font-size:13px;line-height:1.7;color:var(--dim);margin-top:3px} .sts b{color:var(--fg)}
 .sf{display:flex;gap:8px;margin-top:8px} .sf input{flex:1;min-width:0;background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:9px;font-size:15px} .sf .btn{flex:0 0 auto;margin:0;width:auto;padding:10px 14px} .lk{background:none;border:0;color:var(--accent);text-decoration:underline;font-size:13px;padding:2px}
 .rc{font-size:14px;line-height:1.6;padding:6px 10px;margin:4px 0;border:1px solid var(--line);border-radius:9px;color:var(--dim)} .rc.on{border-color:var(--ok);color:var(--fg);background:#0d2c17}
+.zb{display:inline-block;min-width:44px;padding:1px 8px;margin:2px 1px;border:2px dashed var(--dim);border-radius:9px;background:var(--panel2);color:var(--fg);font:inherit;line-height:1.5;vertical-align:middle} .zb.on{border:2px solid var(--form);color:var(--form)} .zb.ok{border:2px solid var(--ok);color:var(--ok)} .zb.ng{border:2px solid var(--ng);color:#fda4af} .zb s{opacity:.55}
+.fform.zf{padding:14px 10px;font-size:16.5px}
+.zk{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0} .zk.n{display:grid;grid-template-columns:repeat(3,1fr);max-width:300px;margin:12px auto} .zt{min-width:46px;padding:11px 12px;border-radius:11px;border:1px solid var(--line);background:var(--panel2);color:var(--fg);font-size:16.5px;font-weight:700} .zt.s{border-color:#14524b;color:#5eead4} .zt.o{background:var(--line)} .zt:disabled{opacity:.25}
+.zr{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;cursor:pointer} .zr.on{border-color:var(--form)} .zl{font-size:13px;color:var(--dim)} .zv{font-size:18px;font-weight:700;line-height:1.7;min-height:30px;color:#5eead4;overflow-wrap:anywhere} .zv.ok{color:var(--ok)} .zv.ng{color:#fda4af} .zc{font-size:14px;font-weight:400;color:var(--dim)} .zcur{display:inline-block;width:2px;height:18px;background:var(--form);margin-left:3px;vertical-align:middle} .za{font-size:16px;font-weight:700;color:var(--ok);margin-top:4px}
+#zMain:disabled{opacity:.4}
 .fpeek{display:block;margin:4px 0 12px auto;padding:8px 14px;font-size:13.5px;font-weight:700;background:transparent;color:var(--form);border:1px solid var(--form);border-radius:999px}
 .fsheet{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.55);display:flex;justify-content:center;align-items:flex-end} .fsheet.hide{display:none}
 .fsin{background:var(--bg);width:100%;max-width:760px;height:92vh;border-radius:18px 18px 0 0;padding:14px 14px 0;display:flex;flex-direction:column;box-sizing:border-box}
@@ -267,6 +272,13 @@ sup{font-size:.72em}
       <div class="s">科目に関係なく、受変電・高圧配電に直結する問題だけを抜き出しました。現場で見ている内容から入れるので、最初の取っかかりにどうぞ。暗記問題→計算問題の順に出ます。</div>
     </button>
     <div class="subrow hv"><button class="sub" id="mHvDue">🔁 復習だけ <b id="cHvDue"></b></button><button class="sub" id="mHvNew">🆕 新規だけ <b id="cHvNew"></b></button></div>
+  </div>
+  <div class="card">
+    <h2>公式テスト（穴うめから、全部書けるまで）</h2>
+    <div class="row"><button class="btn sm" id="zT">✏️ 理論 8枚</button><button class="btn sm" id="zP">✏️ 電力 8枚</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn sec sm" id="zM">✏️ 機械 8枚</button><button class="btn sec sm" id="zL">✏️ 法規 8枚</button></div>
+    <div id="zNote" style="margin-top:12px"></div>
+    <div class="legend">① 1か所の穴うめ → ② 全部の穴うめ → ③ 何も見ずに式を組み立てる、の順に進みます。③を日をあけて2回できたら ◎完璧 です。まちがえると1つ前の段に戻ります。よく出る公式から順に出します。</div>
   </div>
   <div class="card">
     <h2>CBT本番演習（90分・合格60点）</h2>
@@ -436,6 +448,11 @@ sup{font-size:.72em}
 <!-- ===== QUIZ / CARD ===== -->
 <div id="quiz" class="hide"><div class="card" id="qCard"></div></div>
 
+<!-- ===== 公式テスト ===== -->
+<div id="fill" class="hide"><div class="card" id="zCard"></div>
+  <div class="foot"><div class="inner"><button class="btn sec sm" id="zQuit" style="flex:0 0 76px">中断</button><button class="btn sec sm" id="zGive" style="flex:0 0 104px">わからない</button><button class="btn" id="zMain">答え合わせ</button></div></div>
+</div>
+
 <!-- ===== FORMULA LIST ===== -->
 <div id="flist" class="hide">
   <div class="card">
@@ -504,10 +521,10 @@ const FMAP = {}; FORMULAS.forEach(f=>FMAP[f.id]=f);
 
 
 const KEY='denken3_v1';
-const DEFAULTS={examDate:'2027-02-04',minutes:60,gate:true,newW:15,newH:25,revW:20,revH:40,qrev:1,range:0,booked:0,rlog:{},nlog:{},vs:{},vlog:{},fx:{},setAt:0,bases:{},cards:{},fcards:{},log:{},recent:[],mocks:[],flags:{},updatedAt:0};
+const DEFAULTS={examDate:'2027-02-04',minutes:60,gate:true,newW:15,newH:25,revW:20,revH:40,qrev:1,range:0,booked:0,rlog:{},nlog:{},vs:{},vlog:{},fx:{},fq:{},flog:{},setAt:0,bases:{},cards:{},fcards:{},log:{},recent:[],mocks:[],flags:{},updatedAt:0};
 let S=load();
 function load(){
-  try{ const r=JSON.parse(localStorage.getItem(KEY)); if(r&&typeof r==='object') return Object.assign({},DEFAULTS,r); }catch(e){}
+  try{ const r=JSON.parse(localStorage.getItem(KEY)); if(r&&typeof r==='object') return Object.assign(JSON.parse(JSON.stringify(DEFAULTS)),r); }catch(e){}
   // v1 からの引き継ぎ
   try{ const o=JSON.parse(localStorage.getItem('denken3_none'));
        if(o&&o.cards) return Object.assign({},DEFAULTS,{examDate:o.examDate||DEFAULTS.examDate,minutes:o.minutes||60,
@@ -569,7 +586,7 @@ function mergeStates(a,b){
   const lg=Object.assign({},a.log||{});
   for(const k in (b.log||{})) lg[k]=Math.max(lg[k]||0, b.log[k]||0);
   out.log=lg;
-  const rl=Object.assign({},a.rlog||{}); for(const k in (b.rlog||{})) rl[k]=Math.max(rl[k]||0,b.rlog[k]||0); out.rlog=rl; const nl=Object.assign({},a.nlog||{}); for(const k in (b.nlog||{})) nl[k]=Math.max(nl[k]||0,b.nlog[k]||0); out.nlog=nl; const vl=Object.assign({},a.vlog||{}); for(const k in (b.vlog||{})) vl[k]=Math.max(vl[k]||0,b.vlog[k]||0); out.vlog=vl; const vs=Object.assign({},a.vs||{}); for(const k in (b.vs||{})){ const x=vs[k], y=b.vs[k]; if(!x){ vs[k]=y; continue; } const m=x[0]+x[1], n=y[0]+y[1]; vs[k]=[Math.max(x[0],y[0]),Math.max(x[1],y[1]),m===n?Math.min(x[2]||0,y[2]||0):(n>m?y[2]:x[2])]; } out.vs=vs;
+  const rl=Object.assign({},a.rlog||{}); for(const k in (b.rlog||{})) rl[k]=Math.max(rl[k]||0,b.rlog[k]||0); out.rlog=rl; const nl=Object.assign({},a.nlog||{}); for(const k in (b.nlog||{})) nl[k]=Math.max(nl[k]||0,b.nlog[k]||0); out.nlog=nl; const vl=Object.assign({},a.vlog||{}); for(const k in (b.vlog||{})) vl[k]=Math.max(vl[k]||0,b.vlog[k]||0); out.vlog=vl; const fl=Object.assign({},a.flog||{}); for(const k in (b.flog||{})) fl[k]=Math.max(fl[k]||0,b.flog[k]||0); out.flog=fl; const fq=Object.assign({},a.fq||{}); for(const k in (b.fq||{})){ const x=fq[k], y=b.fq[k]; if(!x||(y[4]||0)>(x[4]||0)||((y[4]||0)===(x[4]||0)&&JSON.stringify(y)>JSON.stringify(x))) fq[k]=y; } out.fq=fq; const vs=Object.assign({},a.vs||{}); for(const k in (b.vs||{})){ const x=vs[k], y=b.vs[k]; if(!x){ vs[k]=y; continue; } const m=x[0]+x[1], n=y[0]+y[1]; vs[k]=[Math.max(x[0],y[0]),Math.max(x[1],y[1]),m===n?Math.min(x[2]||0,y[2]||0):(n>m?y[2]:x[2])]; } out.vs=vs;
   out.flags=Object.assign({},a.flags||{},b.flags||{});
   out.fx=Object.assign({},a.fx||{}); for(const k in (b.fx||{})) out.fx[k]=Math.max(out.fx[k]||0,b.fx[k]||0);
   for(const k in (a.flags||{})) if((b.flags||{})[k]) out.flags[k]=Math.max(+a.flags[k]||0,+b.flags[k]||0)||1;
@@ -703,7 +720,7 @@ const qNew=id=>!S.cards[id];
 const fNew=id=>!S.fcards[id];
 function daysLeft(){return Math.ceil((new Date(S.examDate+'T00:00:00')-today())/86400000);}
 
-function show(v){['home','quiz','result','flist','summ'].forEach(x=>$(x).classList.toggle('hide',x!==v));
+function show(v){['home','quiz','result','flist','summ','fill'].forEach(x=>$(x).classList.toggle('hide',x!==v));
   $('foot').classList.toggle('hide',v!=='quiz'); window.scrollTo(0,0);}
 
 /* ===== HOME ===== */
@@ -875,8 +892,8 @@ function estMin(items){ let m=0; for(const x of items){ m+= x.t==='f'?MIN.f:(x.q
 function renderLap(){ const el=$('lapBox'); if(!el) return; const pool=planPool(), ss=['理論','電力','機械','法規'].filter(s=>pool.some(q=>q.subject===s));
   const row=ss.map(s=>{ const l=pool.filter(q=>q.subject===s), n=l.filter(q=>solved(q.id)).length; return '<div class="lr"><span>'+s+'</span><div class="lb"><i style="width:'+(n/l.length*100)+'%"></i></div><span><b>'+n+'</b>／'+l.length+'</span></div>'; }).join('');
   const nl=S.nlog||{}, k=iso(today()); let w=0; for(let i=0;i<7;i++) w+=nl[iso(addDays(today(),-i))]||0;
-  el.innerHTML='<div class="lh">1周目の進み</div>'+row+'<div class="lt">今日はじめて解いた問題 <b>'+(nl[k]||0)+'</b>問'+(w>(nl[k]||0)?'　この7日で <b>'+w+'</b>問':'')+'　復習 '+revDone()+'件'+((S.vlog||{})[k]?'　変化問題 '+S.vlog[k]+'問':'')+'</div>'; }
-function renderPace(){ try{ renderLap(); renderVar(); }catch(e){}
+  el.innerHTML='<div class="lh">1周目の進み</div>'+row+'<div class="lt">今日はじめて解いた問題 <b>'+(nl[k]||0)+'</b>問'+(w>(nl[k]||0)?'　この7日で <b>'+w+'</b>問':'')+'　復習 '+revDone()+'件'+((S.vlog||{})[k]?'　変化問題 '+S.vlog[k]+'問':'')+((S.flog||{})[k]?'　公式テスト '+S.flog[k]+'回':'')+'</div>'; }
+function renderPace(){ try{ renderLap(); renderVar(); renderZ(); }catch(e){}
   const el=$('paceBox'); if(!el) return; let p; try{ p=paceCalc(); }catch(e){ el.classList.add('hide'); return; }
   const {B,expY,expT,act,per}=p, sd=new Date(B.start+'T00:00:00');
   let cls,txt,chip;
@@ -963,7 +980,7 @@ function dailyGoal(){
   if(unseen>0) return Math.min(byTime,Math.max(pace+due,byTime));
   return Math.min(byTime,Math.max(10,due));
 }
-function streak(){const on=d=>S.log[iso(d)]||(S.vlog||{})[iso(d)]; let n=0,d=today(); if(!on(d))d=addDays(d,-1); while(on(d)){n++;d=addDays(d,-1);} return n;}
+function streak(){const on=d=>S.log[iso(d)]||(S.vlog||{})[iso(d)]||(S.flog||{})[iso(d)]; let n=0,d=today(); if(!on(d))d=addDays(d,-1); while(on(d)){n++;d=addDays(d,-1);} return n;}
 function renderChart(){
   const box=$('fieldChart'); box.innerHTML='';
   FIELDS.forEach(f=>{
@@ -1735,7 +1752,7 @@ let fsQ=null, fsTab='';
 function openF(qid){ fsQ=qid?QBYID[qid]:null; fsTab=fsQ?'q':(SUBJ?String(SUBJ).split(',')[0]:'理論'); $('fsIn').value=''; renderFs(); $('fsheet').classList.remove('hide'); document.body.style.overflow='hidden'; $('fsBody').scrollTop=0; }
 function closeF(){ $('fsheet').classList.add('hide'); document.body.style.overflow=''; }
 function fsItem(x,open){ const n=fsQ?0:QUESTIONS.filter(q=>(q.rel||[]).includes(x.id)).length;
-  return `<details class="fs" ${open?'open':''}><summary><div class="fsn">${fmt(x.q)}</div><div class="fse">${fmt(x.f)}</div></summary>`
+  return `<details class="fs" ${open?'open':''}><summary><div class="fsn">${fmt(x.q)}${zMark(x.id)}</div><div class="fse">${fmt(x.f)}</div></summary>`
     +(x.unit?`<div class="funit"><div class="symh">記号の意味</div>${fmt(x.unit)}</div>`:'')+fxHtml(x.id)+(x.tip?`<div class="ftip">💡 <b>覚え方</b>　${fmt(x.tip)}</div>`:'')
     +(n?`<button class="btn sec sm fsgo" data-f="${x.id}" style="margin:8px 0 4px">この公式を使う問題を解く（${Math.min(n,10)}問）</button>`:'')+'</details>'; }
 function renderFs(){
@@ -1754,6 +1771,207 @@ function renderFs(){
   document.querySelectorAll('.fsgo').forEach(x=>x.onclick=()=>{ const l=dropTwins(QUESTIONS.filter(q=>(q.rel||[]).includes(x.dataset.f)).sort((a,b)=>b.ps-a.ps)).slice(0,10); closeF(); start(l.map(d=>({t:'q',d})),{label:'公式から練習'}); });
 }
 const FMAP_ALL=Object.fromEntries(ALL_F.map(x=>[x.id,x]));
+/* ===== 公式テスト（穴うめ→全部組み立てる） =====
+ FB[公式id]={b:[穴…], w:[[左辺, 右辺（部品を空白で区切る）, まぎらわしい部品]…]}
+ 穴は「正解|まちがい|まちがい|まちがい」。同じ文字が何回も出るときは、前後の文字ごと「前[[正解]]後」と書く。w がなく、穴が数字だけの公式は、③で数字を打ちこむ */
+const FB={
+T01:{b:['Q1·Q2|Q1+Q2|Q1/Q2|(Q1·Q2)²','4πε0|2πε0|4πμ0|ε0','r²|r|2r|r³','9×10^9|6.33×10^4|8.85×10^-12|3×10^8'],w:[['F','Q1 Q2 ÷ ( 4 π ε0 εr r ² )','μ0 C']]},
+T02:{b:['4πε0|2πε0|4πμ0|ε0','r²|r|2r|r³','r|r²|2r|√r'],w:[['電界 E','Q ÷ ( 4 π ε0 r ² )','μ0 C'],['電位 V','Q ÷ ( 4 π ε0 r )','μ0 C']]},
+T03:{b:['ε0·εr|μ0·μr|ε0/εr|4πε0','S|l|r|V','d|r|r²|l'],w:[['C','ε0 εr S ÷ d','V r']]},
+T04:{b:['C·V|C/V|V/C|C·V²','V²|V|2V|V³','Q²|Q|2Q|C²','½[[QV]]|QV²|Q²V|Q/V'],w:[['Q','C V','W'],['W（CとVで）','½ C V ²','Q'],['W（QとCで）','Q ² ÷ ( 2 C )','V']]},
+T05:{b:['V / d|V·d|d / V|Q / d','ε0·εr|μ0·μr|ε0/εr|4πε0','Q / S|Q·S|S / Q|V / S'],w:[['E（Vとdで）','V ÷ d','Q S'],['D（Eで）','ε0 εr E','d S'],['D（QとSで）','Q ÷ S','V d']]},
+T06:{b:['C1 + C2|C1·C2|C1 − C2|C1 / C2','C1·C2|C1² + C2²|2·C1·C2|C1 / C2','/ ([[C1 + C2]])|C1 − C2|C1·C2|2(C1 + C2)'],w:[['並列の C','C1 + C2','V'],['直列の C','C1 C2 ÷ ( C1 + C2 )','V']]},
+T07:{b:['2πr|2r|4πr²|πr²','([[2r]])|2πr|r²|πr²','N·I / [[l]]|2r|2πr|r'],w:[['直線電流の H','I ÷ ( 2 π r )','N l'],['円形コイル中心の H','N I ÷ ( 2 r )','l μ0'],['ソレノイド内部の H','N I ÷ l','r μ0']]},
+T08:{b:['μ0|ε0|μr|εr','2πr|2r|4πr²|πr²','B·I·l|B·I/l|B·l·v|μ0·I·l'],w:[['平行な導体の F（1mあたり）','μ0 I1 I2 ÷ ( 2 π r )','ε0 N'],['磁界の中の導体の F','B I l','v μ0']]},
+T09:{b:['l|S|r|N','μ0·μr·S|ε0·εr·S|μ0·μr·l|μ0·S / μr','N·I|N²·I|N / I|B·I'],w:[['Rm','l ÷ ( μ0 μr S )','N I'],['Φ','N I ÷ Rm','S l']]},
+T10:{b:['N·Φ|N²·Φ|N / Φ|N·I','N²|N|2N|Φ²','½LI²|LI²|½LI|½L²I','√(L1·L2)|L1·L2|(L1 + L2)|√(L1 + L2)'],w:[['L（NとRmで）','N ² ÷ Rm','I Φ'],['W','½ L I ²','C V'],['M','k √ ( L1 L2 )','I']]},
+T11:{b:['N|N²|L|1/N','ΔΦ/Δt|Δt/ΔΦ|Φ·Δt|ΔI/Δt','B·l·v|B·I·l|B·l/v|μ0·l·v'],w:[['コイルの e（大きさ）','N ΔΦ ÷ Δt','L ΔI'],['磁界を直角に切る導体の e','B l v','I N']]},
+T12:{b:['R·I|R / I|I / R|R·I²','V·I|V / I|V·R|V²·I','I²|I|2I|√I','V²|V|2V|√V'],w:[['V','R I','C'],['P（VとIで）','V I','R'],['P（IとRで）','I ² R','V'],['P（VとRで）','V ² ÷ R','I']]},
+T13:{b:['R1·R2|R1−R2|R1/R2|2·R1·R2','V·R1|V·R2|V/R1|V·(R1+R2)','I·R2|I·R1|I/R2|I·(R1+R2)'],w:[['並列の R','R1 R2 ÷ ( R1 + R2 )','V'],['分圧 V1','V R1 ÷ ( R1 + R2 )','C'],['分流 I1','I R2 ÷ ( R1 + R2 )','C']]},
+T14:{b:['流れ出る電流の和|電圧降下の和|起電力の和|抵抗の和','電圧降下の和|流れ出る電流の和|抵抗の和|起電力の差']},
+T15:{b:['R2·R3|R1·R2|R3·R4|R2 / R3','向かい合う|隣り合う|直列の|並列の','積|和|差|比'],w:[['R4','R2 R3 ÷ R1','V']]},
+T16:{b:['V0|I0|R0|V0²','R0 + R|R0·R|R0 − R|R0 / R','開放電圧|短絡電流|電源の電圧|負荷の電圧','電源を除いて見た抵抗|負荷の抵抗|いちばん大きい抵抗|電源の電圧'],w:[['I','V0 ÷ ( R0 + R )','I0']]},
+T17:{b:['{[[1]] +|α|t2|2','α|α²|1/α|t1','t2 − t1|t2 + t1|t1 − t2|t2 / t1'],w:[['R2','R1 ( 1 + α ( t2 − t1 ) )','V']]},
+T18:{b:['2πfL|πfL|2πL/f|1/(2πfL)','2πfC|2πf/C|πfC|fC','R²|R|2R|XL²','XL − XC|XL + XC|XL·XC|XL / XC'],w:[['XL（fとLで）','2 π f L','C R'],['XC（fとCで）','1 ÷ ( 2 π f C )','L R'],['Z','√ ( R ² + ( XL − XC ) ² )','f']]},
+T19:{b:['cosθ|tanθ|√3|1/cosθ','sinθ|tanθ|√3|1/sinθ','P² + Q²|P + Q|P² − Q²|P·Q','R/Z|Z/R|X/Z|R/X'],w:[['P（V・I・θで）','V I cosθ','sinθ R'],['Q','V I sinθ','cosθ R'],['S（PとQで）','√ ( P ² + Q ² )','V'],['cosθ（RとZで）','R ÷ Z','X']]},
+T20:{b:['2π√(LC)|√(LC)|2πLC|π√(LC)','最小|最大|0|無限大','Z [[最大]]|最小|0|1'],w:[['f0','1 ÷ ( 2 π √ ( L C ) )','R']]},
+T21:{b:['√2|√3|2|π','2·最大値 / π|最大値 / π|最大値 / 2|π·最大値 / 2','実効値/平均値|平均値/実効値|最大値/平均値|平均値/最大値','最大値/実効値|実効値/最大値|最大値/平均値|平均値/最大値'],w:[['正弦波の実効値','最大値 ÷ √ 2','平均値'],['正弦波の平均値','2 最大値 ÷ π','実効値'],['波形率','実効値 ÷ 平均値','最大値'],['波高率','最大値 ÷ 実効値','平均値']]},
+T22:{b:['√3·相電圧|3·相電圧|相電圧 / √3|√2·相電圧','線電流 = [[相電流]]|√3·相電流|3·相電流|相電流 / √3','線間電圧 = [[相電圧]]|√3·相電圧|3·相電圧|相電圧 / √3','√3·相電流|3·相電流|相電流 / √3|√2·相電流','Z_Δ / 3|3·Z_Δ|Z_Δ / √3|√3·Z_Δ'],w:[['Y結線の線間電圧','√ 3 相電圧','相電流'],['Δ結線の線電流','√ 3 相電流','相電圧'],['Z_Y（Δ→Y）','Z_Δ ÷ 3','相電圧']]},
+T23:{b:['√3|3|√2|1/√3','cosθ|sinθ|tanθ|cos²θ','線間電圧|相電圧|対地電圧|最大値','= [[3]]·Vp|√3|9|1/3'],w:[['P（線間電圧V・線電流I）','√ 3 V I cosθ','sinθ'],['P（相電圧Vp・相電流Ip）','3 Vp Ip cosθ','sinθ']]},
+T24:{b:['L / R|L·R|R / L|L / R²','C·R|C / R|R / C|1/(C·R)'],w:[['RL回路の τ','L ÷ R','C'],['RC回路の τ','C R','L']]},
+T25:{b:['½mv²|mv²|½mv|½m²v','e·v·B|e·v/B|m·v·B|e·B','mv/(eB)|eB/(mv)|mv²/(eB)|mv·eB','e·E|e/E|e·V|m·E'],w:[['運動エネルギー','½ m v ²','e'],['磁界の中の F','e v B','m E'],['円運動の r','m v ÷ ( e B )','E'],['電界の中の F','e E','v B']]},
+T26:{b:['Vo / Vi|Vi / Vo|Vo·Vi|Vo − Vi','20|10|2|100','足し算|かけ算|割り算|引き算'],w:[['Av','Vo ÷ Vi','log10(Av)'],['電圧の利得 G','20 log10(Av)','10 Vo']]},
+T27:{b:['−Rf / Ri|Rf / Ri|−Ri / Rf|1 − Rf / Ri','1 + Rf / Ri|1 + Ri / Rf|Rf / Ri|1 − Rf / Ri'],w:[['反転の Vo/Vi','− Rf ÷ Ri','1'],['非反転の Vo/Vi','1 + Rf ÷ Ri','']]},
+T28:{b:['ra|rv|m|1','m − 1|m + 1|m|1 − m','([[m − 1]])·rv|m + 1|m|1/(m − 1)','rv|ra|m|1'],w:[['分流器 Rs','ra ÷ ( m − 1 )','rv'],['倍率器 Rm','( m − 1 ) rv','ra']]},
+T29:{b:['M − T|M + T|M / T|T / M','(M − T) / [[T]]|M|M − T|100','T − M|M + T|M / T|T / M','(T − M) / [[M]]|T|T − M|100'],w:[['誤差率 ε','( M − T ) ÷ T',''],['補正率 α','( T − M ) ÷ M','']]},
+T30:{b:['W1 + W2|W1 − W2|√3(W1 + W2)|W1·W2','逆振れ|0|2倍|最大','引き算|足し算|かけ算|割り算'],w:[['三相電力 P','W1 + W2','√3']]},
+P01:{b:['9.8|3600|1000|8.76','Q·H|Q/H|Q·H²|Q²·H','η|1/η|(1 − η)|η²'],w:[['P [kW]','9.8 Q H η','3600']]},
+P02:{b:['9.8·Q·H|9.8·Q/H|Q·H|9.8·Q·H²','ηp·ηm|ηp + ηm|ηp / ηm|1 − ηp·ηm','発電電力量 / 揚水電力量|揚水電力量 / 発電電力量|発電電力量 − 揚水電力量|発電電力量 × 揚水電力量'],w:[['揚水入力 P [kW]','9.8 Q H ÷ ( ηp ηm )','3600'],['総合効率','発電電力量 ÷ 揚水電力量','9.8']]},
+P03:{b:['p/([[ρg]])|g|ρ|2ρg','v²/([[2g]])|g|2ρ|g²','A·v|A / v|v / A|A·v²'],w:[['圧力水頭','p ÷ ( ρ g )','v'],['速度水頭','v ² ÷ ( 2 g )','ρ'],['流量 Q','A v','ρ']]},
+P04:{b:['√P|P|P²|√H','H^(5/4)|H|H^(3/2)|H²'],w:[['Ns','N √ P ÷ H ^(5/4)','Q ^(3/2)']]},
+P05:{b:['3600|860|9.8|1000','B·H|B / H|B + H|H / B'],w:[['η','3600 P ÷ ( B H )','9.8']]},
+P06:{b:['（[[12]] kg|16|14|32','44|28|32|48','44/12|12/44|32/12|44/16'],w:[['CO2の量','炭素量 × 44 ÷ 12','32 16']]},
+P07:{b:['c²|c|2c|c³','3×10^8|3×10^10|9×10^9|3.6×10^6'],w:[['E','m c ²','v']]},
+P08:{b:['√3|3|2|√2','cosθ|tanθ|1|cos²θ','sinθ|tanθ|1|sin²θ','Vs − Vr|Vs + Vr|Vr − Vs|Vs / Vr','(Vs − Vr) / [[Vr]]|Vs|√3·Vr|Vs + Vr'],w:[['v（三相の電圧降下）','√ 3 I ( R cosθ + X sinθ )','Z'],['電圧降下率','( Vs − Vr ) ÷ Vr','I']]},
+P09:{b:['= [[3]]·I|√3|2|1','I²|I|2I|√I','P²·R|P·R|P·R²|P² / R','V²·cos²θ|V·cosθ|V²·cosθ|3·V²·cos²θ'],w:[['三相の Pl（IとRで）','3 I ² R','V'],['三相の Pl（P・V・cosθ・Rで）','P ² R ÷ ( V ² cosθ ² )','I sinθ']]},
+P10:{b:['Vs·Vr|Vs + Vr|Vs − Vr|Vs / Vr','sinδ|cosδ|tanδ|δ','X|R|Z²|X²'],w:[['P','Vs Vr sinδ ÷ X','cosδ R']]},
+P11:{b:['In × [[100 / %Z]]|%Z / 100|100 × %Z|1 / %Z','Pn|In|Ps|%Z','基準容量 / 自容量|自容量 / 基準容量|基準容量 × 自容量|1 / 自容量'],w:[['Is','In × 100 ÷ %Z','Pn'],['Ps','Pn × 100 ÷ %Z','In'],['換算後の %Z','%Z × 基準容量 ÷ 自容量','100']]},
+P12:{b:['S²|S|2S|S³','8T|4T|3T|8T²','8D²|8D|3D²|D²','([[3S]])|8S|3S²|S'],w:[['たるみ D','W S ² ÷ ( 8 T )','L'],['実長 L','S + 8 D ² ÷ ( 3 S )','T W']]},
+P13:{b:['= [[P]]·|S|Q|V','tanθ1 − tanθ2|cosθ1 − cosθ2|sinθ1 − sinθ2|tanθ2 − tanθ1'],w:[['Qc','P ( tanθ1 − tanθ2 )','cosθ1 cosθ2']]},
+P14:{b:['0|両側の電流の和|線電流の√3倍|線電流と同じ','差|和|積|平均']},
+P15:{b:['容量|電圧|周波数|巻数','%Z|鉄損|巻数|電圧'],w:[['負荷の分担（比例する量）','容量 ÷ %Z','電圧']]},
+M01:{b:['Φ·N|Φ / N|N / Φ|Φ·N²','Φ·Ia|Φ / Ia|Ia / Φ|Φ·Ia²'],w:[['起電力 E','K Φ N','Ia'],['トルク T',"K' Φ Ia",'N']]},
+M02:{b:['V − Ra·Ia|V + Ra·Ia|V|Ra·Ia','K·Φ|K / Φ|Φ|K·Φ²'],w:[['N','( V − Ra Ia ) ÷ ( K Φ )','T']]},
+M03:{b:['N1/[[N2]]|N1|V1|I1','V1/[[V2]]|V1|N1|I1','[[I2]]/I1|I1|N1|V1'],w:[['a（巻数で）','N1 ÷ N2','V1 V2'],['a（電圧で）','V1 ÷ V2','I1 I2'],['a（電流で）','I2 ÷ I1','V1 V2']]},
+M04:{b:['P + Pi + Pc|P − Pi − Pc|Pi + Pc|P + Pi','α²|α|2α|√α','鉄損 = [[銅損]]|出力|機械損|0'],w:[['効率 η','P ÷ ( P + Pi + Pc )','α'],['負荷率αのときの銅損','α ² Pc','Pi']]},
+M05:{b:['cosθ|tanθ|1|cos²θ','sinθ|tanθ|1|sin²θ'],w:[['ε','p cosθ + q sinθ','tanθ']]},
+M06:{b:['120|60|50|100','f / p|p / f|f·p|f / p²','Ns − N|N − Ns|Ns + N|Ns / N','(Ns − N) / [[Ns]]|N|f|100'],w:[['Ns','120 f ÷ p','60 s'],['滑り s','( Ns − N ) ÷ Ns','f p']]},
+M07:{b:['1 : [[s]] :|1|1 + s|s²','1 − s|1 + s|1/s|s²','Po / [[ω]]|N|s|f','P2 / [[ωs]]|N|s|f'],w:[['二次銅損 Pc2（P2とsで）','s P2','ω'],['出力 Po（P2とsで）','( 1 − s ) P2','ω'],['T（Poで）','Po ÷ ω','ωs s'],['T（P2で）','P2 ÷ ωs','ω s']]},
+M08:{b:['= [[3]]·V|√3|1|2','sinδ|cosδ|tanδ|δ','Xs|Ra|Xs²|√3'],w:[['P（VとEは相の値）','3 V E sinδ ÷ Xs','cosδ']]},
+M09:{b:['If1 / If2|If2 / If1|If1·If2|If1 − If2','100|1|1000|√3'],w:[['Ks（励磁電流で）','If1 ÷ If2','%Zs'],['Ks（%Zsで）','100 ÷ %Zs','If1']]},
+M10:{b:['0.9|0.45|1.41|1.17','1.35|0.45|1.17|1.41','cosα|sinα|tanα|(1 − α)'],w:[['単相全波の Vd','0.9 V','0.45 1.35 cosα'],['三相全波の Vd','1.35 V','0.9 0.45 cosα'],['三相全波サイリスタの Vd','1.35 V cosα','0.9 0.45 sinα']]},
+M11:{b:['m·g·v|m·v|m·g / v|m·g·v²','9.8|3600|1|98','送風機：P = [[Q·H·K]]|9.8·Q·H·K|Q·H / K|Q·K'],w:[['巻上機の P','m g v ÷ η','K'],['ポンプの P [kW]','9.8 Q H K ÷ η','m'],['送風機の P','Q H K ÷ η','9.8 m']]},
+M12:{b:['r²|r|2r|r³','cosθ|sinθ|tanθ|cos²θ','4π|2π|π|4π²'],w:[['法線照度 E','I ÷ r ²','cosθ A'],['水平面照度 Eh','I cosθ ÷ r ²','sinθ A'],['均等点光源の F','4 π I','r cosθ']]},
+M13:{b:['m·c·Δt|m·c / Δt|c·Δt|m·Δt','3600|860|1000|60','3600·η·t|η·t|3600·t / η|60·η·t'],w:[['熱量 Q','m c Δt','η'],['必要な電力 P（tは時間）','Q ÷ ( 3600 η t )','860 m']]},
+M14:{b:['M/n|n/M|M·n|1/n','I·t|I/t|I²·t|I·t²','96500|3600|6020|9650'],w:[['w','M I t ÷ ( n F )','c']]},
+M15:{b:['1 + G·H|1 − G·H|G·H|G + H','1 + sT|sT|1 − sT|s + T'],w:[['負帰還の閉ループ W','G ÷ ( 1 + G H )','K'],['一次遅れの G','K ÷ ( 1 + s T )','H']]},
+M16:{b:['AND：[[A·B]]|A − B|A̅·B|A̅ + B','OR：[[A + B]]|A − B|A̅·B|A̅ + B','A̅ + B̅|A̅ − B̅|A̅·B|A + B̅','A̅·B̅|A̅ − B̅|A̅·B|A + B̅']},
+L01:{b:['1.5|1.25|2|1.1','1.15/1.1|1.1/1.15|1.1|1.15','で[[10]]分間|1|5|60'],w:[['試験電圧（公称電圧から）','公称電圧 × 1.15 ÷ 1.1 × 1.5','1.25 2']]},
+L02:{b:['最大供給電流|定格電圧|短絡電流|設備容量','1/2000|1/1000|1/200|1/500'],w:[['漏れ電流の上限','最大供給電流 ÷ 2000','1000 500']]},
+L03:{b:['150|100|200|500','300|100|200|500','600|100|200|500']},
+L04:{b:['最大需要電力 / 設備容量|設備容量 / 最大需要電力|平均電力 / 設備容量|設備容量 / 平均電力','平均電力 / 最大電力|最大電力 / 平均電力|平均電力 / 設備容量|最大電力 / 設備容量','各需要家の最大電力の和 / 合成最大電力|合成最大電力 / 各需要家の最大電力の和|合成最大電力 / 設備容量|平均電力 / 合成最大電力'],w:[['需要率','最大需要電力 ÷ 設備容量','平均電力'],['負荷率','平均電力 ÷ 最大電力','設備容量'],['不等率','最大電力の和 ÷ 合成最大電力','平均電力']]},
+L05:{b:['鉄損×[[24h]]|負荷時間|1h|12h','銅損電力量|入力電力量|設備容量|平均電力'],w:[['全日効率 η（鉄損は[kW]）','出力電力量 ÷ ( 出力電力量 + 鉄損 × 24 + 銅損電力量 )','365']]},
+L06:{b:['√3·V|V|3·V|V / √3','100 / %Z|%Z / 100|100 × %Z|1 / %Z','Ig = [[3]]·ω|√3|1|2'],w:[['短絡電流 Is','基準容量 ÷ ( √ 3 V ) × 100 ÷ %Z','E'],['地絡電流 Ig（Cは1線分、Eは相電圧）','3 ω C E','%Z']]},
+L10:{b:['750|700|1000|300','600|700|1000|300','直流 [[750]]V超|700|1000|300','交流 [[600]]V超|700|1000|300','〜 [[7000]]V|10000|6600|3300','特別高圧：[[7000]]V|10000|6600|3300']},
+L11:{b:['A種：[[10]]Ω|30|50|1','150|200|250|75','C種：[[10]]Ω|30|50|1','なら[[500]]Ω|300|1000|200','D種：[[100]]Ω|200|50|30','なら[[500]]Ω|300|1000|200']},
+L12:{b:['D種接地工事|A種とB種の両方|接地は不要|保護接地なし','C種接地工事|A種とB種の両方|接地は不要|保護接地なし','A種接地工事|A種とB種の両方|接地は不要|保護接地なし','低圧側|高圧側|鉄心|外箱']},
+L13:{b:['：[[0.1]]MΩ|0.3|0.5|1','：[[0.2]]MΩ|0.3|0.5|1','：[[0.4]]MΩ|0.3|0.5|1']},
+L14:{b:['× [[1.5]]倍|1.25|1.1|3','× [[2]]倍|1.25|1.1|3','連続[[10]]分間|1|5|60']},
+L15:{b:['路面上 [[6]]m|7|8|6.5','レール面上 [[5.5]]m|7|8|6.5','低圧 [[3]]m|2|2.5|4.5','高圧 [[3.5]]m|2|2.5|4.5','地表上 [[4]]m|2|2.5|4.5','その他：地表上 [[5]]m|7|8|4.5']},
+L16:{b:['）[[2.2]]以上|3|1.2|1.8','その他 [[2.5]]以上|3|1.2|1.8','安全率：[[2.5]]以上|3|1.2|1.8','10.7|4.31|5.26|8.01','素線[[3]]条|5|7|4','直径[[2]]mm|1.6|2.6|4']},
+L17:{b:['直径[[2.6]]mm|1.6|4|5','接地極は地下[[75]]cm|60|50|120','底面から[[30]]cm|60|50|120','から[[1]]m以上離す|0.5|3|1.8','地下[[75]]cmから|60|50|120','地表上[[2]]mまで|0.5|3|1.8']},
+N01:{b:['h1 − h2|h1 + h2|h2 − h1|h1 / h2','ηT|1/ηT|(1 − ηT)|ηG','1000 / 3600|3600 / 1000|1000|1 / 3600'],w:[['PT（Gは[kg/s]）','G ( h1 − h2 ) ηT','3600']]},
+N02:{b:['PG·([[1 − L]])|1 + L|L|1 / L','PG / PT|PT / PG|PG·PT|PT − PG','·([[1 − L]])|1 + L|L|1 / L'],w:[['送電端電力 Ps','PG ( 1 − L )','PT'],['発電機効率 ηG','PG ÷ PT','L']]},
+N03:{b:['Rn + Rg|Rn·Rg|Rn − Rg|Rn','V / √3|V|√3·V|V / 3'],w:[['Ig','E ÷ ( Rn + Rg )','ω'],['E（線間電圧Vで）','V ÷ √ 3','Rn']]},
+N04:{b:['Vs / Vc|Vc / Vs|Vs·Vc|Vc − Vs','([[Vmax − Vmin]]) / (|Vmax·Vmin|Vmax|Vmin','/ ([[Vmax + Vmin]])|Vmax·Vmin|Vmax|Vmin','Vc = ([[Vmax + Vmin]])|Vmax·Vmin|Vmax|Vmin','Vs = ([[Vmax − Vmin]])|Vmax·Vmin|Vmax|Vmin'],w:[['変調度 m（VsとVcで）','Vs ÷ Vc','Vmax'],['変調度 m（VmaxとVminで）','( Vmax − Vmin ) ÷ ( Vmax + Vmin )','Vc'],['搬送波 Vc','( Vmax + Vmin ) ÷ 2','m']]},
+N05:{b:['3Cm|Cm|2Cm|Cm / 3','ω·C·[[V / √3]]|V|√3·V|V / 3','Qc = [[3]]·ω|√3|1|9','V^2|3V^2|V^2 / 3|2V','2πf|πf|2π / f|f'],w:[['1線の作用静電容量 C','Ce + 3 Cm','V'],['充電電流 Ic（線間電圧Vで）','ω C V ÷ √ 3','E'],['充電容量 Qc（線間電圧Vで）','ω C V ²','E']]},
+N06:{b:['小数点以下の桁数|整数部分の桁数|全部の桁数|0の個数','有効数字の桁数|整数部分の桁数|全部の桁数|0の個数','μ = [[10^-6]]|10^6|10^-4|10^9','n = [[10^-9]]|10^6|10^-4|10^9','p = [[10^-12]]|10^6|10^-4|10^9']},
+N07:{b:['1/2|1/3|2|1','v^3|v^2|v|v^4','r^2|r|2r|r^3'],w:[['P','Cp ½ ρ A v ³','Q'],['風車の面積 A','π r ²','v']]},
+N08:{b:['PV = [[√3·S]]|2·S|3·S|S / √3','([[2S]])|S|4S|√3·S','0.866|0.707|0.5|0.9','([[3S]])|S|4S|√3·S','0.577|0.707|0.5|0.9'],w:[['V結線の出力 PV','√ 3 S','V'],['V結線の利用率','√ 3 ÷ 2','S'],['Δ結線との出力比','1 ÷ √ 3','S']]},
+N09:{b:['k·A·h|A·h / k|k·A / h|k·h','365 × 24 × 3600|365 × 24|24 × 3600|365 × 3600','QP − QN|QP + QN|QN − QP|QP / QN','T × 3600|T × 60|T|T / 3600'],w:[['年平均流量 Q','k A h ÷ ( 365 × 24 × 3600 )','T 60'],['必要な貯水量 V','( QP − QN ) T × 3600','A 60']]},
+N10:{b:['m·g·H|½·m·g·H|m·H / g|m·H','k·A·h|k·A / h|A·h / k|k·h','3.6 × 10^6|3600|9.8 × 10^3|3.6 × 10^9'],w:[['W（mとHで）','m g H','ρ v'],['W（降水量hと面積Aで）','ρ k A h g H','m']]},
+N11:{b:['([[4πμ0]]·|4πε0|2πμ0|μ0','r^2|r|2r|r^3','H = m / ([[4πμ0]]·|4πε0|2πμ0|μ0','H = m / (4πμ0·[[r^2]])|r|2r|r^3','6.33 × 10^4|9 × 10^9|8.85 × 10^-12|3 × 10^8'],w:[['F','m1 m2 ÷ ( 4 π μ0 r ² )','ε0'],['H','m ÷ ( 4 π μ0 r ² )','ε0']]},
+N12:{b:['VA > VK：[[導通]]|増幅|発振|整流','VA < VK：[[遮断]]|増幅|発振|整流','max(vi, E)|vi − E|vi + E|vi × E','min(vi, E)|vi − E|vi + E|vi × E']},
+N13:{b:['sinθ|cosθ|tanθ|1/sinθ','TA^2 + TB^2|TA + TB|TA^2 − TB^2|TA·TB'],w:[['支線の張力 T1','T ÷ sinθ','cosθ'],['直角2方向の合力 T','√ ( TA ² + TB ² )','sinθ']]},
+N14:{b:['1 − X·B/2|1 + X·B/2|X·B/2|1 − X·B','Es + Er|Es − Er|Es·Er|Er / Es','(Es + Er)·[[B/2]]|B|2B|X/2'],w:[['無負荷の Vr','Vs ÷ ( 1 − X B ÷ 2 )','R'],['Is','( Es + Er ) B ÷ 2','X']]},
+N15:{b:['Vr·T2|Vr·T1|Vr / T2|Vx·T2','T2 / T1|T1 / T2|T1·T2|T2 − T1'],w:[['Vx（時間で）','T2 ÷ T1 × Vr','N1'],['Vx（パルス数で）','N2 ÷ N1 × Vr','T1']]},
+N16:{b:['ρ·l|ρ / l|σ·l|ρ·l²','/ [[S]]|l|S²|2S','1 / ρ|ρ|ρ²|1 / R'],w:[['R','ρ l ÷ S','V'],['σ','1 ÷ ρ','R']]},
+N17:{b:['n·Sn|Sn / n|n + Sn|Sn','cosθ|sinθ|tanθ|1/cosθ','故障前の負荷 − P|故障前の負荷 + P|P − 故障前の負荷|故障前の負荷'],w:[['残った変圧器で送れる P','n Sn k cosθ','sinθ']]},
+N18:{b:['VCC − IB·RB|VCC + IB·RB|VCC − IC·RB|VB − IB·RB','IE·RC|IE·RE|IB·RC|IC·RE','VB − IE·RE|VB + IE·RE|VCC − IE·RE|VB − IB·RE','IB + IC|IC − IB|IB·IC|hFE·IC','hFE·IB|IB / hFE|IB + hFE|hFE·IE'],w:[['固定バイアスの VBE','VCC − IB RB','VB IE'],['電流帰還バイアスの VBE','VB − IE RE','VCC IB'],['IE（IBとICで）','IB + IC','hFE'],['IC（IBで）','hFE IB','IE']]},
+N19:{b:['ΔIC / ΔIB|ΔIB / ΔIC|ΔIC·ΔIB|ΔVCE / ΔIB','ΔIC / ΔVCE|ΔVCE / ΔIC|ΔIB / ΔVCE|ΔVCE·ΔIC','1 / hoe|hoe|1 / hfe|1 / hie','ΔVBE / ΔIB|ΔIB / ΔVBE|ΔVBE·ΔIB|ΔVBE / ΔIC'],w:[['hfe','ΔIC ÷ ΔIB','ΔVBE'],['hoe','ΔIC ÷ ΔVCE','ΔIB'],['hie','ΔVBE ÷ ΔIB','ΔIC']]},
+N20:{b:['Q / ε0|Q·ε0|ε0 / Q|Q / (4πε0)','ε0·εr|ε0 / εr|εr|μ0·μr','Ψ = [[Q]]|2Q|Q²|ε0·Q'],w:[['真空中の N','Q ÷ ε0','εr'],['誘電体の中の N','Q ÷ ( ε0 εr )','μ0']]},
+N21:{b:['N2 − N1|N1 − N2|N2 + N1|P2 − P1','P1 − P2|P2 − P1|P1 + P2|N1 − N2','Δf / fn|fn / Δf|Δf / Pn|ΔP / fn','R / 100|100 / R|R|100'],w:[['速度調定率 R [%]','( N2 − N1 ) ÷ Nn ÷ ( ( P1 − P2 ) ÷ Pn ) × 100','f']]},
+N22:{b:['I / CT比|I × CT比|CT比 / I|I / タップ値','Ir / タップ値|タップ値 / Ir|Ir × タップ値|CT比 / タップ値','レバー位置 / 10|10 / レバー位置|レバー位置|レバー位置 / 100'],w:[['継電器の電流 Ir','I ÷ CT比','タップ値'],['タップ倍数','Ir ÷ タップ値','CT比'],['動作時間 t','t10 × レバー位置 ÷ 10','タップ値']]},
+N23:{b:['2L − x|L − x|2L + x|2L','1000 − a|1000 + a|a − 1000|1000','2L·a / 1000|L·a / 1000|2L·a|1000·a / (2L)'],w:[['故障点までの距離 x','2 L a ÷ 1000','R']]},
+N24:{b:['3/8（37.5 %）|1/4（25 %）|1/2（50 %）|2/3（66.7 %）','3/4（75 %）|1/4（25 %）|1/2（50 %）|2/3（66.7 %）','1/3（33.3 %）|1/4（25 %）|1/2（50 %）|2/3（66.7 %）']},
+N25:{b:['Er + ([[Z/2]])|Z|2Z|2Y','Y·Vc|Y·Er|Z·Vc|(Y/2)·Vc','Ir + Ic|Ir − Ic|Ic|2·Ic','Ir + ([[Y/2]])|2Y|2Z|Z','Z·Ix|Z·Ir|Y·Ix|(Z/2)·Ix','Ix + ([[Y/2]])|2Y|2Z|Z'],w:[['T形の Vc','Er + Z ÷ 2 × Ir','Y'],['T形の Is','Ir + Ic','Z'],['π形の Ix','Ir + Y ÷ 2 × Er','Z'],['π形の Es','Er + Z Ix','Y']]},
+N26:{b:['vgs·rd·RL / ([[rd + RL]])|rd·RL|rd − RL|RL','Av = [[gm·rd·RL]]|rd·RL / gm|gm·rd|gm·RL²','Av = gm·rd·RL / ([[rd + RL]])|rd·RL|rd − RL|RL','≒ [[gm·RL]]|gm·rd|gm / RL|RL / gm'],w:[['Av（rdも入れた式）','gm rd RL ÷ ( rd + RL )','vi'],['Av（rdがとても大きいとき）','gm RL','rd vi']]},
+K01:{b:['√3·V|V|3·V|√2·V','I0 × [[k1 × k2]]|k1 + k2|k1 / k2|k1'],w:[['三相の負荷電流 I','P ÷ ( √ 3 V )','k1'],['補正後の許容電流 Ia','I0 k1 k2','P']]},
+K02:{b:['Σ（[[発電 − 消費]]）|発電 + 消費|発電 × 消費|発電','Σ（[[消費 − 発電]]）|発電 + 消費|発電 × 消費|発電','発電電力量 − 送電電力量|発電電力量 + 送電電力量|消費電力量 − 送電電力量|受電電力量 − 送電電力量','自家消費量 / 消費電力量|送電電力量 / 消費電力量|消費電力量 / 自家消費量|受電電力量 / 消費電力量','自家消費量 / 発電電力量|送電電力量 / 消費電力量|発電電力量 / 自家消費量|受電電力量 / 発電電力量'],w:[['自家消費量','発電電力量 − 送電電力量','消費電力量'],['自給率','自家消費量 ÷ 消費電力量','発電電力量'],['発電のうち自家消費した割合','自家消費量 ÷ 発電電力量','消費電力量']]},
+K03:{b:['Po / η|Po·η|η / Po|Po·(1 − η)','√3·V·I·cosθ|3·V·I·cosθ|√3·V·I·sinθ|V·I·cosθ','√3·V·η·cosθ|√3·V·cosθ / η|3·V·η·cosθ|√3·V·cosθ'],w:[['入力 P1（Poとηで）','Po ÷ η','V'],['入力 P1（電圧と電流で）','√ 3 V I cosθ','η'],['一次電流 I（Poから）','Po ÷ ( √ 3 V η cosθ )','P1']]},
+K04:{b:['√(1 − [[α/π]]|α/(2π)|π/α|2α/π','[[sin2α]]/(2π))（|sinα|cos2α|2·sinα','VL^2 / R|VL / R|R / VL^2|VL^2·R','∝ 1 − [[α/π]]|α/(2π)|π/α|2α/π','α/π + [[sin2α]]|sinα|cos2α|2·sinα'],w:[['抵抗負荷の P','VL ² ÷ R','Vs']]},
+K05:{b:['昇順：[[a[i] > a[j]]] なら|a[i] = a[j]|a[i] ≠ a[j]|i > j','降順：[[a[i] < a[j]]] なら|a[i] = a[j]|a[i] ≠ a[j]|i > j','n(n − 1) / 2|n²|n(n + 1) / 2|n − 1'],w:[['比較の回数','n ( n − 1 ) ÷ 2','i']]},
+K06:{b:['980|1200|50|2000','490|1200|50|2000','d + 2t|d + t|d|t','d ≦ [[2t]]|t|4t|t / 2'],w:[['甲種の W','980 d l','490 t'],['乙種の W（氷の厚さt）','490 ( d + 2 t ) l','980']]},
+K07:{b:['（[[オンディレイ]]）|フリッカ|ワンショット|インタロック','消磁で[[即復帰]]|自己保持|反転|停止','（[[オフディレイ]]）|フリッカ|ワンショット|インタロック','消磁から [[t 後に復帰]]|自己保持|反転|停止']},
+K08:{b:['IM ≦ [[50]] A|30|100|75','≧ [[1.25]]·IM|1.5|1.2|2','IM > [[50]] A|30|100|75','≧ [[1.1]]·IM|1.5|1.2|2','IB ≦ [[3]]·IM|1.5|1.2|2','（[[2.5]]·IC|1.5|1.2|2','IB ≦ [[2.5]]·IC|1.5|1.2|2']},
+K09:{b:['Ton / T|T / Ton|Toff / T|Ton / Toff','降圧：Eo = [[α·E]]|E / α|(1 − α)·E|E·α²','昇圧：Eo = [[E / (1 − α)]]|E / α|(1 − α)·E|E / (1 + α)','昇降圧：Eo = [[α / (1 − α)]]|(1 − α) / α|1 − α|1 / (1 + α)'],w:[['通流率 α','Ton ÷ ( Ton + Toff )','E'],['降圧の Eo','α E','T'],['昇圧の Eo','E ÷ ( 1 − α )','T'],['昇降圧の Eo（大きさ）','α E ÷ ( 1 − α )','T']]},
+K10:{b:['CT の電流|VT の電圧|ZCT の零相電流|ZPD の零相電圧','（[[負荷側]]）|電源側|高圧側|引込側','動作時間が[[短い]]|長い|同じ|決まらない','力率計：[[VT と CT の両方]]|CT のみ|ZCT のみ|ZPD のみ','周波数計：[[VT のみ]]|CT のみ|ZCT のみ|ZPD のみ']},
+K11:{b:['W = [[½]]·J|2|1|¼','ω^2|ω|2ω|ω^3','2π·N / 60|2π·N|π·N / 60|60·N / (2π)','ΔW = [[½]]·J|2|1|¼','ω1^2 − ω2^2|(ω1 − ω2)^2|ω1 − ω2|ω1^2 + ω2^2','ΔW / t|ΔW·t|t / ΔW|ΔW / t²'],w:[['回転のエネルギー W','½ J ω ²','N'],['角速度 ω（毎分N回転）','2 π N ÷ 60','J'],['放出するエネルギー ΔW','½ J ( ω1 ² − ω2 ² )','t']]},
+K12:{b:['M = [[E·A]]|E / A|E + A|A / E','N = [[E·A]]|E / A|E + A|A / E','F·U·M|F·U / M|F + U + M|U·M'],w:[['必要な台数 N','E A ÷ ( F U M )','r'],['平均照度 E','F N U M ÷ A','r']]},
+K13:{b:['L / a|a / L|L / h|h / L','h^2 + a^2|h + a|h^2 − a^2|h·a','T·k|T / k|k / T|T','π·d^2 / 4|π·d^2|π·d / 4|d^2 / 4'],w:[['支線の張力 T（Thから）','Th L ÷ a','h'],['支線の長さ L','√ ( h ² + a ² )','Th'],['素線の条数 n（最小）','T k ÷ ( σ π d ² ÷ 4 )','h']]},
+K14:{b:['λ·A·Δθ|λ·Δθ / A|A·Δθ|λ·A / Δθ','d / (λ·A)|λ·A / d|d·λ / A|A / (λ·d)','Φ = [[Δθ / R]]|Δθ·R|R / Δθ|Δθ / R²'],w:[['熱流 Φ（厚さdの板）','λ A Δθ ÷ d','Q'],['熱抵抗 R','d ÷ ( λ A )','Δθ']]},
+K15:{b:['Q × [[t × 3600]]|t × 60|t / 3600|t','tp × 3600|tp × 60|tp|24 × 3600','9.8|3600|1|98'],w:[['貯水量 V（tは時間）','Q t × 3600','60 H'],['ピーク時の流量 Qp','Q + V ÷ ( tp × 3600 )','60 t'],['電力量 W','9.8 Q H η t','3600']]},
+K16:{b:['線電流 = Δ直入れ始動の [[1/3]]|1/√3|3|√3','トルク = Δ直入れ始動の [[1/3]]|1/√3|3|√3','V / √3|V|√3·V|V / 3'],w:[['Y始動の電流（Δの何倍）','1 ÷ 3','√3'],['Y始動のトルク（Δの何倍）','1 ÷ 3','√3'],['Y結線の相電圧 Vp','V ÷ √ 3','I']]},
+K17:{b:['di/dt|dt/di|i·t|i / t','v·Δt / L|L·Δt / v|v·L / Δt|v·Δt·L','平均電圧 [[0]]|最大|v|電源電圧'],w:[['電圧一定のときの Δi','v Δt ÷ L','C']]},
+K18:{b:['IGBT|サイリスタ|平滑コンデンサ|リアクトル','電力は[[電源 → 負荷]]|流れない|負荷の中だけ|電源の中だけ','帰還ダイオード|サイリスタ|平滑コンデンサ|リアクトル','電力は[[負荷 → 電源]]|流れない|負荷の中だけ|電源の中だけ','L / R|L·R|R / L|C·R']},
+K19:{b:['W30 / [[0.5]]|2|60|24','tk) / [[30]]（|2|60|24'],w:[['30分間の平均電力 Pd','W30 ÷ 0.5','30 60']]},
+K20:{b:['1 / f|f|2πf|1 / f²','CPI / f|f / CPI|CPI × f|1 / (CPI × f)','CPI × 10^6|CPI|10^6 / CPI|f × 10^6'],w:[['クロック周期 T','1 ÷ f','CPI'],['1命令の平均実行時間','CPI ÷ f','10^6'],['MIPS','f ÷ ( CPI × 10^6 )','N']]},
+K21:{b:['2πL|πL|4πL|2πd','ln([[4L / d]])|d / 4L|2L / d|L / d','x = [[4L / d]]|d / 4L|2L / d|L / d'],w:[['R','ρ ÷ ( 2 π L ) × ln(4L/d)','d']]},
+};
+/* --- 式の計算：部品の並びを数値で比べるので、順番がちがっても同じ式なら正解になる --- */
+const ZOP='+−×÷()√²³'.split('').concat(['^(5/4)','^(3/2)']), ZPW={'²':2,'³':3,'^(5/4)':1.25,'^(3/2)':1.5}, ZNUM={'π':Math.PI,'½':.5,'10^6':1e6,'√3':Math.sqrt(3)};
+const zIsNum=t=>t in ZNUM||/^\d+(\.\d+)?$/.test(t);
+const zVal=(t,k)=>{ if(t in ZNUM) return ZNUM[t]; if(/^\d+(\.\d+)?$/.test(t)) return +t; let h=2166136261^(k*7919); for(const c of t){ h^=c.codePointAt(0); h=Math.imul(h,16777619); } h^=h>>>13; h=Math.imul(h,1274126177); h^=h>>>16; return .35+(h>>>0)%100003/100003*2.4; };
+/* tight=1：「÷ 2 π r」を ÷(2πr) と読む。0：左から順に計算する */
+function zEval(T,k,tight){ let i=0; const at=()=>T[i], prim=()=>{ const t=T[i++]; if(t===undefined) throw 0; if(t==='('){ const v=sum(); if(at()===')') i++; else if(i<T.length) throw 0; return v; } if(t==='√') return Math.sqrt(prim()); if(ZOP.includes(t)) throw 0; return zVal(t,k); },
+  pw=()=>{ let v=prim(); while(at() in ZPW) v=Math.pow(v,ZPW[T[i++]]); return v; }, stop=()=>i>=T.length||['+','−',')','×','÷'].includes(at()),
+  run=()=>{ let v=pw(); if(tight) while(!stop()) v*=pw(); return v; }, prod=()=>{ let v=run(); for(;;){ if(at()==='×'){ i++; v*=run(); } else if(at()==='÷'){ i++; v/=run(); } else if(!stop()) v*=pw(); else return v; } },
+  sum=()=>{ let v; if(at()==='−'){ i++; v=-prod(); } else v=prod(); while(at()==='+'||at()==='−'){ const o=T[i++]; v=o==='+'?v+prod():v-prod(); } return v; };
+  const v=sum(); if(i<T.length) throw 0; return v; }
+function zSame(A,B){ if(!A.length) return false; return [1,0].some(m=>{ let ok=0; for(let k=1;k<=14;k++){ let a,b; try{ a=zEval(A,k,m); }catch(e){ return false; } b=zEval(B,k,1); if(isNaN(a)&&isNaN(b)) continue; if(!(Math.abs(a-b)<=1e-9*Math.max(1e-9,Math.abs(a),Math.abs(b)))) return false; ok++; } return ok>=3; }); }
+
+/* --- 進み具合：S.fq[id]=[できた段, 次に出す日, 正解数, まちがい数, 時刻]。段は 1:1か所 2:全部の穴 3:全部組み立て 4:完璧（日をあけて2回） --- */
+const zUse=(()=>{ const u={}; ALL_Q.forEach(q=>(q.rel||[]).forEach(id=>u[id]=(u[id]||0)+1+(q.ps||0)/100)); return u; })(), zg=id=>(S.fq||{})[id]||[0,'',0,0,0], zStage=id=>[1,2,3,3,3][zg(id)[0]];
+const zMark=id=>{ const s=zg(id)[0]; return s?`<span class="tag" style="margin-left:6px;${s===4?'color:var(--ok);border-color:var(--ok)':''}">${['','①まで','②まで','③1回','◎完璧'][s]}</span>`:''; };
+const zAns=s=>{ const p=s.split('|'), i=p[0].indexOf('[['), j=p[0].lastIndexOf(']]'); return {pre:i<0?'':p[0].slice(0,i),ans:i<0?p[0]:p[0].slice(i+2,j),post:i<0?'':p[0].slice(j+2),d:p.slice(1)}; };
+/* カードの式を、穴とそれ以外に分ける */
+function zCut(f){ let c=0; return FB[f.id].b.map(s=>{ const x=zAns(s); let a=-1,g=0; while((a=f.f.indexOf(x.pre+x.ans+x.post,g))>=0&&a+x.pre.length<c) g=a+1; x.a=a+x.pre.length; c=x.a+x.ans.length; return x; }); }
+const zNumOnly=f=>!FB[f.id].w&&FB[f.id].b.every(s=>/^\d+(\.\d+)?$/.test(zAns(s).ans));
+const zShow=T=>{ let o=''; T.forEach((t,i)=>{ const p=T[i-1], end=p!==undefined&&(!ZOP.includes(p)||p===')'||p in ZPW), beg=!ZOP.includes(t)||t==='('||t==='√'; o+=(end&&beg?'·':'')+('+−×÷'.includes(t)&&!(t==='−'&&(i===0||p==='('))?' '+t+' ':t); }); return o; };
+function zRec(id,ok,st){ S.fq=S.fq||{}; const r=zg(id).slice(), k=iso(today()), due=!r[1]||r[1]<=k;
+  if(ok){ r[2]++; if(due){ r[0]=Math.min(4,r[0]+1); r[1]=iso(addDays(today(),[0,0,1,3,14][r[0]]));
+      if(st===3&&(fNew(id)||fDue(id))){ const c=fc(id); c.seen++; schedule(c,true,true); S.log[k]=(S.log[k]||0)+1; } } }   // ③ができたら、公式カードも「覚えた」にする
+  else { r[3]++; r[0]=r[0]===4?2:Math.max(0,r[0]-1); r[1]=k; }
+  r[4]=Date.now(); S.fq[id]=r; S.flog=S.flog||{}; S.flog[k]=(S.flog[k]||0)+1; save(); }
+function zPick(s,n){ const k=iso(today()), l=ALL_F.filter(f=>f.subject===s&&FB[f.id]), g=f=>zg(f.id), due=l.filter(f=>g(f)[4]&&g(f)[1]<=k).sort((a,b)=>(g(a)[0]===4)-(g(b)[0]===4)||(g(a)[1]<g(b)[1]?-1:1)), nw=l.filter(f=>!g(f)[4]).sort((a,b)=>(zUse[b.id]||0)-(zUse[a.id]||0));
+  const nn=Math.min(nw.length,Math.max(3,n-due.length)); let o=due.slice(0,n-nn).concat(nw.slice(0,nn)); return o.length?{l:o}:{l:l.sort((a,b)=>g(a)[0]-g(b)[0]||g(a)[4]-g(b)[4]).slice(0,n),ex:1}; }
+let Z=null;
+function zStart(s){ const p=zPick(s,8); if(p.ex) alert('今日の分の公式は、もう終わっています。練習として出します（段は上がりません）。'); Z={s,q:p.l.map(f=>f.id),i:0,cnt:{},res:[],n:p.l.length}; show('fill'); zRender(); }
+function zRender(){ const id=Z.q[Z.i], f=FMAP_ALL[id], st=zStage(id), fb=FB[id]; Z.done=false; Z.st=st; Z.cnt[id]=(Z.cnt[id]||0)+1; const cut=zCut(f);
+  const o={f,cut}; Z.o=o; o.mode=st===1?'one':st===2?'bank':fb.w?'build':zNumOnly(f)?'num':'bank';
+  if(o.mode==='one'){ o.k=Math.floor(Math.random()*cut.length); o.ch=shuffle([cut[o.k].ans].concat(cut[o.k].d.filter(x=>x!==cut[o.k].ans)).slice(0,4)); }
+  if(o.mode==='bank'){ const A=cut.map(x=>x.ans), D=[...new Set(shuffle(cut.slice()).map(x=>shuffle(x.d.filter(d=>!A.includes(d)))[0]).concat(st===3?shuffle(cut.flatMap(x=>x.d.filter(d=>!A.includes(d)))):[]).filter(Boolean))].slice(0,st===3?Math.max(5,A.length):Math.max(2,Math.min(4,A.length))); o.bank=shuffle(A.concat(D)); o.v=cut.map(()=>null); o.at=0; }
+  if(o.mode==='num'){ o.v=cut.map(()=>''); o.at=0; }
+  if(o.mode==='build'){ o.rows=fb.w.map(w=>{ const R=w[1].split(' '), all=R.concat(w[2]?w[2].split(' '):[]), sy=shuffle([...new Set(all.filter(t=>!ZOP.includes(t)&&!zIsNum(t)))]), nu=[...new Set(all.filter(zIsNum))]; for(const t of ['2','3','π','½','4']) if(nu.length<4&&!nu.includes(t)) nu.push(t); return {l:w[0],R,v:[],sy,nu:nu.sort((a,b)=>zVal(a,1)-zVal(b,1)),op:'+−×÷()√²'.split('').concat([...new Set(all.filter(t=>ZOP.includes(t)&&!'+−×÷()√²'.includes(t)))])}; }); o.at=0; }
+  zDraw(); window.scrollTo(0,0); }
+function zForm(){ const o=Z.o, f=o.f; let h='', p=0; o.cut.forEach((x,i)=>{ h+=fmt(f.f.slice(p,x.a)); p=x.a+x.ans.length;
+    if(o.mode==='one'){ h+= i===o.k?(Z.done?`<span class="zb ${o.pk===x.ans?'ok':'ng'}">${fmt(x.ans)}</span>`:'<span class="zb on">？</span>'):(x.ans===o.cut[o.k].ans&&!Z.done?'<span class="zb">？</span>':fmt(x.ans)); return; }
+    const v=o.mode==='bank'?(o.v[i]===null?'':o.bank[o.v[i]]):o.v[i]; if(Z.done){ const g=zHit(i); h+=`<span class="zb ${g?'ok':'ng'}">${g?fmt(x.ans):(v?`<s>${fmt(v)}</s> `:'')+fmt(x.ans)}</span>`; }
+    else h+=`<button class="zb${i===o.at?' on':''}" data-i="${i}">${v?fmt(v):'　'}</button>`; });
+  return h+fmt(f.f.slice(p)); }
+const zHit=i=>{ const o=Z.o, x=o.cut[i]; return o.mode==='bank'?o.v[i]!==null&&o.bank[o.v[i]]===x.ans:o.v[i]!==''&&+o.v[i]===+x.ans; };
+function zDraw(){ const o=Z.o, f=o.f, st=Z.st, done=Z.done, NM=['','① 1か所の穴うめ','② 全部の穴うめ',o.mode==='num'?'③ 数字を自分で入れる':o.mode==='build'?'③ 式を全部組み立てる':'③ まぎらわしい言葉から選ぶ'];
+  let h=`<div class="qmeta"><span class="tag">${Z.i+1} / ${Z.q.length}</span><span class="tag" style="background:#3b2a06;border-color:#7c5e12;color:#fbbf24">${NM[st]}</span>${zg(f.id)[0]===3&&!done?'<span class="tag new">これができたら完璧</span>':''}</div><div class="fcat">${esc(f.cat)}</div><div class="fq">${fmt(f.q)}</div>`;
+  if(o.mode==='build'){ h+=o.rows.map((r,i)=>`<div class="zr${!done&&i===o.at?' on':''}" data-r="${i}"><div class="zl">${fmt(r.l)} ＝</div><div class="zv${done?(r.ok?' ok':' ng'):''}">${r.v.length?fmt(zShow(r.v)):done?'（空らん）':'<span class="zc">ここに式を作る</span>'}${!done&&i===o.at&&r.v.length?'<span class="zcur"></span>':''}</div>${done&&!r.ok?`<div class="za">正しくは　${fmt(zShow(r.R))}</div>`:''}</div>`).join('');
+    if(!done){ const r=o.rows[o.at], b=(t,c)=>`<button class="zt ${c}" data-t="${t}">${t==='²'?'□²':t==='³'?'□³':t[0]==='^'?'□'+fmt(t):fmt(t)}</button>`; h+=`<div class="zk">${r.sy.map(t=>b(t,'s')).join('')}</div><div class="zk">${r.nu.map(t=>b(t,'')).join('')}</div><div class="zk">${r.op.map(t=>b(t,'o')).join('')}</div><div class="row"><button class="btn sec sm" id="zBack">⌫ 1つ消す</button><button class="btn sec sm" id="zClr">全部消す</button></div>`; } }
+  else { h+=`<div class="fform zf">${zForm()}</div>`;
+    if(!done&&o.mode==='one') h+=o.ch.map((c,i)=>`<button class="ch zch" data-c="${i}"><span class="num">${i+1}</span><span class="txt">${fmt(c)}</span></button>`).join('');
+    if(!done&&o.mode==='bank') h+=`<div class="zk">${o.bank.map((c,i)=>`<button class="zt s" data-b="${i}" ${o.v.includes(i)?'disabled':''}>${fmt(c)}</button>`).join('')}</div>`;
+    if(!done&&o.mode==='num') h+=`<div class="zk n">${'789456123.0'.split('').map(c=>`<button class="zt" data-d="${c}">${c}</button>`).join('')}<button class="zt o" data-d="b">⌫</button></div>`; }
+  if(done) h+=`<div class="verdict ${Z.ok?'ok':'ng'}">${Z.ok?(zg(f.id)[0]===4?'◎ この公式は完璧です':'正解'):'不正解'+(Z.re?'（このあともう一度出します）':'')}</div>`+(o.mode==='build'?`<div class="fform">${fmt(f.f)}</div>`:'');
+  if(done||st<3) h+=f.unit?`<details class="more" ${done&&!Z.ok?'open':''}><summary>記号の意味</summary><div class="funit" style="margin-top:0">${fmt(f.unit)}</div></details>`:'';
+  if(done) h+=`<details class="more" ${Z.ok?'':'open'}><summary>使う場面・例・なぜこの形か</summary>${fxHtml(f.id)}</details>`+(f.tip?`<div class="ftip">💡 <b>覚え方</b>　${fmt(f.tip)}</div>`:'');
+  $('zCard').innerHTML=h; $('zGive').classList.toggle('hide',done); $('zMain').textContent=done?(Z.i+1<Z.q.length?'次へ':'結果を見る'):o.mode==='build'&&o.at<o.rows.length-1?'次の式へ':'答え合わせ'; $('zMain').disabled=!done&&(o.mode==='one'||(o.mode==='bank'&&o.v.includes(null))||(o.mode==='num'&&o.v.includes(''))||(o.mode==='build'&&!o.rows[o.at].v.length));
+  const on=(q,fn)=>$('zCard').querySelectorAll(q).forEach(b=>b.onclick=()=>fn(b.dataset,b));
+  if(done) return;
+  on('.zch',d=>{ o.pk=o.ch[+d.c]; zJudge(o.pk===o.cut[o.k].ans); });
+  on('.zb[data-i]',d=>{ o.at=+d.i; if(o.mode==='bank') o.v[o.at]=null; zDraw(); });
+  on('[data-b]',d=>{ o.v[o.at]=+d.b; const n=o.v.length; for(let k=1;k<=n;k++) if(o.v[(o.at+k)%n]===null){ o.at=(o.at+k)%n; break; } zDraw(); });
+  on('[data-d]',d=>{ let v=o.v[o.at]; if(d.d==='b') v=v.slice(0,-1); else if(v.length<6&&!(d.d==='.'&&(v.includes('.')||!v))) v+=d.d; o.v[o.at]=v; zDraw(); });
+  on('[data-t]',d=>{ const r=o.rows[o.at]; if(r.v.length<40) r.v.push(d.t); zDraw(); });
+  on('.zr',d=>{ o.at=+d.r; zDraw(); });
+  if($('zBack')){ $('zBack').onclick=()=>{ o.rows[o.at].v.pop(); zDraw(); }; $('zClr').onclick=()=>{ o.rows[o.at].v=[]; zDraw(); }; } }
+function zJudge(ok){ const id=Z.o.f.id; Z.done=true; Z.ok=ok; zRec(id,ok,Z.st); Z.res.push([id,Z.st,ok]); const k=iso(today());   // 今日のうちに、もう一度か次の段を出す（1回につき3回まで）
+  Z.re=zg(id)[1]<=k&&Z.cnt[id]<3; if(Z.re) Z.q.splice(Math.min(Z.q.length,Z.i+4),0,id); zDraw(); window.scrollTo(0,0); }
+$('zMain').onclick=()=>{ if(!Z) return; const o=Z.o; if(Z.done){ if(Z.i+1<Z.q.length){ Z.i++; zRender(); } else zEnd(); return; }
+  if(o.mode==='bank'||o.mode==='num') return zJudge(o.cut.every((x,i)=>zHit(i)));
+  if(o.mode==='build'){ if(o.at<o.rows.length-1){ o.at++; return zDraw(); } o.rows.forEach(r=>r.ok=zSame(r.v,r.R)); zJudge(o.rows.every(r=>r.ok)); } };
+$('zGive').onclick=()=>{ if(!Z||Z.done) return; if(Z.o.rows) Z.o.rows.forEach(r=>r.ok=zSame(r.v,r.R)); Z.o.pk=null; zJudge(false); };
+function zEnd(){ const ids=[...new Set(Z.res.map(r=>r[0]))], nm=l=>l.map(id=>fmt(FMAP_ALL[id].q)).join('、'), pf=ids.filter(id=>zg(id)[0]===4), ng=ids.filter(id=>Z.res.some(r=>r[0]===id&&!r[2]));
+  $('resCard').innerHTML=`<h2>公式テスト ${esc(Z.s)} 結果</h2><div class="verdict ok">${ids.length}枚　正解 ${Z.res.filter(r=>r[2]).length}／${Z.res.length}回</div>`+(pf.length?`<div class="legend">◎ 完璧：${nm(pf)}</div>`:'')+(ng.length?`<div class="legend">まちがえた公式：${nm(ng)}</div>`:'')+`<button class="btn sec sm" style="margin-top:12px" onclick="zStart('${Z.s}')">✏️ ${esc(Z.s)}をもう8枚</button>`; Z=null; renderHome(); show('result'); window.scrollTo(0,0); }
+$('zQuit').onclick=()=>{ if(Z&&Z.res.length) zEnd(); else { Z=null; renderHome(); show('home'); } };
+function renderZ(){ $('zNote').innerHTML=['理論','電力','機械','法規'].map(s=>{ const l=ALL_F.filter(f=>f.subject===s&&FB[f.id]), n=l.map(f=>zg(f.id)[0]), a=n.filter(x=>x===4).length, b=n.filter(x=>x>0&&x<4).length, k=iso(today()), d=l.filter(f=>zg(f.id)[4]&&zg(f.id)[1]<=k).length; return `<div class="lr"><span>${s}</span><div class="lb" style="display:flex"><i style="width:${a/l.length*100}%"></i><i style="width:${b/l.length*100}%;opacity:.4"></i></div><span>◎<b>${a}</b>／${l.length}</span></div>`+(d?`<div class="legend" style="margin:-2px 0 4px 46px">今日の復習 ${d}枚</div>`:''); }).join(''); }
+[['zT','理論'],['zP','電力'],['zM','機械'],['zL','法規']].forEach(([i,s])=>$(i).onclick=()=>zStart(s));
 $('fsClose').onclick=closeF; $('fsIn').oninput=()=>{ renderFs(); $('fsBody').scrollTop=0; };
 /* 直前まとめ：分野ごとの要点＋出やすい順に最短の解き方だけを並べる */
 let smF=null, smN=15;
@@ -1880,12 +2098,12 @@ const n2d=n=>{if(n==null)return null;const t=new Date((n+DAY0)*86400000);return 
 function packState(st){
   const pc=o=>{const r={};for(const k in o){const c=o[k];r[k]=[c.lv||0,d2n(c.due),c.seen||0,c.ok||0,c.ng||0,(c.park?1:0)|(c.memo?2:0),c.st||0,d2n(c.ls),c.ws||0,c.qk||0];}return r;};
   return {v:1,e:st.examDate,m:st.minutes,g:st.gate===false?0:1,c:pc(st.cards||{}),f:pc(st.fcards||{}),
-          l:st.log||{},r:(st.recent||[]).slice(-500).map(x=>x?1:0).join(''),k:st.mocks||[],x:st.flags||{},w:st.newW,h:st.newH,rw:st.revW,rh:st.revH,qr:st.qrev,rg:st.range||0,bk:st.booked||0,rl:st.rlog||{},nl:st.nlog||{},vs:st.vs||{},vl:st.vlog||{},fx:st.fx||{},sa:st.setAt||0,bs:st.bases||{},u:st.updatedAt||Date.now()};
+          l:st.log||{},r:(st.recent||[]).slice(-500).map(x=>x?1:0).join(''),k:st.mocks||[],x:st.flags||{},w:st.newW,h:st.newH,rw:st.revW,rh:st.revH,qr:st.qrev,rg:st.range||0,bk:st.booked||0,rl:st.rlog||{},nl:st.nlog||{},vs:st.vs||{},vl:st.vlog||{},fx:st.fx||{},fq:st.fq||{},fl:st.flog||{},sa:st.setAt||0,bs:st.bases||{},u:st.updatedAt||Date.now()};
 }
 function unpackState(p){
   const uc=o=>{const r={};for(const k in o){const a=o[k];r[k]={lv:a[0],due:n2d(a[1]),seen:a[2],ok:a[3],ng:a[4]}; if(a[5]&1) r[k].park=1; if(a[5]&2) r[k].memo=1; if(a[6]) r[k].st=a[6]; if(a[7]!=null) r[k].ls=n2d(a[7]); if(a[8]) r[k].ws=a[8]; if(a[9]) r[k].qk=1;}return r;};
   return {examDate:p.e||DEFAULTS.examDate,minutes:p.m||60,gate:p.g!==0,cards:uc(p.c||{}),fcards:uc(p.f||{}),
-          log:p.l||{},flags:p.x||{},recent:String(p.r||'').split('').map(x=>x==='1'),mocks:p.k||[],newW:(p.w!=null?p.w:DEFAULTS.newW),revW:(p.rw!=null?p.rw:DEFAULTS.revW),revH:(p.rh!=null?p.rh:DEFAULTS.revH),booked:p.bk||0,rlog:p.rl||{},nlog:p.nl||{},vs:p.vs||{},vlog:p.vl||{},fx:p.fx||{},qrev:(p.qr!=null?p.qr:1),range:p.rg||0,setAt:p.sa||0,bases:(p.bs&&!p.bs.key?p.bs:{}),newH:(p.h!=null?p.h:DEFAULTS.newH),updatedAt:p.u||0};
+          log:p.l||{},flags:p.x||{},recent:String(p.r||'').split('').map(x=>x==='1'),mocks:p.k||[],newW:(p.w!=null?p.w:DEFAULTS.newW),revW:(p.rw!=null?p.rw:DEFAULTS.revW),revH:(p.rh!=null?p.rh:DEFAULTS.revH),booked:p.bk||0,rlog:p.rl||{},nlog:p.nl||{},vs:p.vs||{},vlog:p.vl||{},fx:p.fx||{},fq:p.fq||{},flog:p.fl||{},qrev:(p.qr!=null?p.qr:1),range:p.rg||0,setAt:p.sa||0,bases:(p.bs&&!p.bs.key?p.bs:{}),newH:(p.h!=null?p.h:DEFAULTS.newH),updatedAt:p.u||0};
 }
 const b64u=u8=>{let s='';const CH=0x8000;for(let i=0;i<u8.length;i+=CH)s+=String.fromCharCode.apply(null,u8.subarray(i,i+CH));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');};
 const unb64u=t=>{t=t.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';const b=atob(t);const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;};
