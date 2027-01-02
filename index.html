@@ -117,6 +117,8 @@ button{font-family:inherit;font-size:16px;cursor:pointer;border:none;border-radi
 #fsIn{width:100%;box-sizing:border-box;background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-size:16px;margin-bottom:10px}
 #fsTabs{flex:0 0 auto} #fsBody{flex:1;overflow-y:auto;padding-bottom:30px;-webkit-overflow-scrolling:touch}
 .fs{border:1px solid var(--line);border-radius:12px;padding:0 12px;margin:8px 0;background:var(--panel)} .fs>summary{cursor:pointer;padding:11px 2px;list-style:none} .fs>summary::-webkit-details-marker{display:none}
+.vbs{margin:10px 0} .vb{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;text-align:left;margin:6px 0;padding:10px 12px;border-radius:11px;border:1px solid #7f1d1d;background:#2a1215;color:#fecaca;font-size:14px;font-weight:700} .vb small{font-weight:400;opacity:.75;white-space:nowrap} .vb.on{border-color:#f87171}
+.vbf{margin:4px 0 12px} .vbw{position:relative;padding-top:56.25%;border-radius:10px;overflow:hidden;background:#000} .vbw iframe{position:absolute;inset:0;width:100%;height:100%;border:0} .vbf a{color:var(--accent)}
 .qfb{padding:12px} .fsn{font-size:13px;color:var(--dim);margin-bottom:4px} .fse{white-space:pre-line;font-size:16.5px;font-weight:700;line-height:1.6;color:var(--form);overflow-wrap:anywhere}
 .fx{font-size:13.5px;line-height:1.75;background:var(--panel2);border-radius:10px;padding:10px 12px;margin:0 0 12px;text-align:left} .fx b{color:var(--accent)}
 #btnSkip{flex:0 0 92px;line-height:1.25;padding:8px 4px;font-size:14px} #btnSkip small{display:block;font-size:10px;font-weight:400;opacity:.8}
@@ -442,7 +444,7 @@ sup{font-size:.72em}
   </div>
   <div class="card">
     <h2>出典</h2>
-    <div class="legend">問題は第三種電気主任技術者試験（一般財団法人 電気技術者試験センター）の過去問題。解説・図解・公式カードは独自に作成しています。正答は試験センター公表の解答で照合しています。</div></div>
+    <div class="legend">問題は第三種電気主任技術者試験（一般財団法人 電気技術者試験センター）の過去問題。解説・図解・公式カードは独自に作成しています。「動く図解」は、YouTube「あぶめりば【電験三種解説】」の動画をYouTubeのプレーヤーで流しています。正答は試験センター公表の解答で照合しています。</div></div>
 </div>
 
 <!-- ===== QUIZ / CARD ===== -->
@@ -720,7 +722,7 @@ const qNew=id=>!S.cards[id];
 const fNew=id=>!S.fcards[id];
 function daysLeft(){return Math.ceil((new Date(S.examDate+'T00:00:00')-today())/86400000);}
 
-function show(v){['home','quiz','result','flist','summ','fill'].forEach(x=>$(x).classList.toggle('hide',x!==v));
+function show(v){ vbStop(); ['home','quiz','result','flist','summ','fill'].forEach(x=>$(x).classList.toggle('hide',x!==v));
   $('foot').classList.toggle('hide',v!=='quiz'); window.scrollTo(0,0);}
 
 /* ===== HOME ===== */
@@ -1148,7 +1150,7 @@ function resultBody(q,o){
   let rel='';
   if(q.rel&&q.rel.length){
     rel='<div class="relbox"><h4>もとになる公式カード</h4>'+q.rel.map(id=>{const f=FMAP_ALL[id];if(!f)return'';
-      return `<div class="rn">${esc(f.q)}</div><div class="rf">${fmt(f.f)}</div>`+(f.unit?`<div class="rsym">${fmt(f.unit)}</div>`:'')
+      return `<div class="rn">${esc(f.q)}</div><div class="rf">${fmt(f.f)}</div>`+vidBtns(id)+(f.unit?`<div class="rsym">${fmt(f.unit)}</div>`:'')
         +(f.tip?`<div style="font-size:12px;color:#fde68a;margin:-4px 0 10px">💡 ${fmt(f.tip)}</div>`:'');}).join('')+'</div>';
   }
   return ''
@@ -1212,7 +1214,7 @@ function renderF(f,item){
 }
 function revealF(){
   const f=ses.items[ses.i].d; ses.shown=true;
-  $('fBody').innerHTML=`<div class="fform">${fmt(f.f)}</div>`
+  $('fBody').innerHTML=`<div class="fform">${fmt(f.f)}</div>`+vidBtns(f.id)
     +(f.unit?`<div class="funit"><div class="symh">記号の意味</div>${fmt(f.unit)}</div>`:'')
     +(f.d?`<div class="fd">${fmt(f.d)}</div>`:'')
     +fxHtml(f.id)
@@ -1757,10 +1759,10 @@ function qForm(q,open){ const m=/【使う公式】\n?([\s\S]*?)(?=\n【|\nし�
   if(!eq.length&&!hid) return ''; return (eq.length?`<div class="fse qf1">${fmt(eq.join('\n'))}</div>`:'')+(hid?'<div class="legend">答えになる式は、解いたあとに出ます。</div>':'')+(sy.length?`<div class="funit" style="text-align:left;margin:8px 0 0;white-space:pre-line">${fmt(sy.join('\n'))}</div>`:''); }
 let fsQ=null, fsTab='';
 function openF(qid){ fsQ=qid?QBYID[qid]:null; fsTab=fsQ?'q':(SUBJ?String(SUBJ).split(',')[0]:'理論'); $('fsIn').value=''; renderFs(); $('fsheet').classList.remove('hide'); document.body.style.overflow='hidden'; $('fsBody').scrollTop=0; }
-function closeF(){ $('fsheet').classList.add('hide'); document.body.style.overflow=''; }
+function closeF(){ vbStop(); $('fsheet').classList.add('hide'); document.body.style.overflow=''; }
 function fsItem(x,open){ const n=fsQ?0:QUESTIONS.filter(q=>(q.rel||[]).includes(x.id)).length;
   return `<details class="fs" ${open?'open':''}><summary><div class="fsn">${fmt(x.q)}${zMark(x.id)}</div><div class="fse">${fmt(x.f)}</div></summary>`
-    +(x.unit?`<div class="funit"><div class="symh">記号の意味</div>${fmt(x.unit)}</div>`:'')+fxHtml(x.id)+(x.tip?`<div class="ftip">💡 <b>覚え方</b>　${fmt(x.tip)}</div>`:'')
+    +vidBtns(x.id)+(x.unit?`<div class="funit"><div class="symh">記号の意味</div>${fmt(x.unit)}</div>`:'')+fxHtml(x.id)+(x.tip?`<div class="ftip">💡 <b>覚え方</b>　${fmt(x.tip)}</div>`:'')
     +(n?`<button class="btn sec sm fsgo" data-f="${x.id}" style="margin:8px 0 4px">この公式を使う問題を解く（${Math.min(n,10)}問）</button>`:'')+'</details>'; }
 function renderFs(){
   const w=$('fsIn').value.trim().toLowerCase().replace(/％/g,'%'), tabs=(fsQ?[['q','この問題']]:[]).concat(['理論','電力','機械','法規'].map(s=>[s,s]),[['g','用語']]);
@@ -1778,6 +1780,16 @@ function renderFs(){
   document.querySelectorAll('.fsgo').forEach(x=>x.onclick=()=>{ const l=dropTwins(QUESTIONS.filter(q=>(q.rel||[]).includes(x.dataset.f)).sort((a,b)=>b.ps-a.ps)).slice(0,10); closeF(); start(l.map(d=>({t:'q',d})),{label:'公式から練習'}); });
 }
 const FMAP_ALL=Object.fromEntries(ALL_F.map(x=>[x.id,x]));
+/* ===== 動く図解：YouTube「あぶめりば【電験三種解説】」の、その公式の場面だけをYouTubeのプレーヤーで流す（対応表は tools/videos.py） ===== */
+const VID={"A": ["fW8yhPdzNAg"], "B": ["-0uDL6t-BaU"], "C": ["pjk7l4ilnPA"], "D": ["oFXzsEQ8Eug"], "E": ["ek_x7YV3AdI"], "F": ["JcwWKYnbjnA"], "G": ["BGCOW1Zk2sA"], "H": ["OFvkyAKZ2No"], "I": ["ybgs9pEvO60", "2027-01-31"]};
+const VMAP={"T01":[["A",204,248,"クーロンの法則"]],"T03":[["A",322,355,"平行板コンデンサの静電容量"]],"T04":[["A",355,380,"コンデンサの電荷"],["A",380,410,"静電エネルギー"]],"T05":[["A",294,322,"電界の強さ（平行板）"],["A",248,294,"電束密度・電気力線"]],"T06":[["A",410,442,"コンデンサの合成"]],"T11":[["C",113,136,"磁界を切る導体の電圧"]],"T12":[["B",30,49,"オームの法則"],["A",120,153,"抵抗の消費電力"]],"T13":[["A",52,90,"合成抵抗"],["B",1055,1074,"分流"]],"T14":[["A",90,120,"キルヒホッフの法則"]],"T18":[["A",479,513,"リアクタンス"],["A",513,554,"インピーダンス"]],"T19":[["A",554,584,"力率・有効電力"],["B",652,668,"電力の三角形"]],"T20":[["A",584,616,"共振"]],"T21":[["A",442,479,"実効値・平均値"]],"T22":[["A",616,650,"三相の√3"],["A",650,688,"Δ-Y変換"],["C",475,496,"線と相の換算"]],"T23":[["A",688,719,"三相電力"]],"T24":[["A",153,204,"時定数"]],"T26":[["A",719,762,"増幅度・利得・hFE"]],"T27":[["C",969,986,"反転増幅回路"]],"K24":[["A",650,688,"Δ-Y変換"]],"K37":[["A",153,204,"時定数"]],"N16":[["B",757,775,"電線の抵抗"]],"N20":[["A",248,294,"電束密度・電気力線"]],"P01":[["B",97,122,"水力の出力"],["I",525,688,"落差と出力"]],"P02":[["I",2214,2313,"揚水発電"]],"P03":[["B",158,177,"ベルヌーイの定理"],["B",141,158,"連続の式"]],"P05":[["F",814,881,"熱効率の計算"]],"P06":[["B",283,300,"燃焼と二酸化炭素"],["F",1796,1842,"燃料とCO2の計算"]],"P07":[["B",363,384,"質量とエネルギー"]],"P08":[["B",1021,1040,"三相の電圧降下"],["B",1040,1055,"電圧降下率"]],"P09":[["B",738,757,"抵抗損"],["B",775,790,"電力損失率"]],"P10":[["B",705,724,"送電電力と相差角"]],"P11":[["B",543,560,"短絡電流"],["B",510,526,"基準容量の換算"]],"P12":[["B",790,814,"電線のたるみ"],["B",814,831,"電線の長さ"]],"P13":[["D",105,125,"無効電力とコンデンサ"]],"P15":[["B",477,495,"変圧器の並行運転"]],"N01":[["B",266,283,"蒸気の熱量"]],"N02":[["B",315,331,"所内率"]],"N05":[["B",915,932,"作用静電容量"],["B",932,952,"充電電流"]],"N07":[["B",384,409,"風力の出力"]],"N08":[["B",462,477,"V結線の容量"]],"N09":[["I",1642,1750,"電力量と調整池"]],"N13":[["D",242,261,"支線の張力"]],"N21":[["B",212,231,"速度調定率"]],"N22":[["B",560,576,"過電流継電器の動作時間"]],"K38":[["B",1003,1021,"単相の電圧降下"],["B",1021,1040,"三相の電圧降下"]],"K39":[["B",300,315,"熱消費率"],["B",250,266,"顕熱"]],"K40":[["B",346,363,"設備利用率"]],"K41":[["B",952,968,"誘電体損"]],"K42":[["B",495,510,"百分率インピーダンス"]],"K43":[["B",1074,1091,"バランサの電流"]],"K44":[["B",831,847,"温度による電線の伸び"]],"M01":[["C",136,156,"直流機の起電力"],["C",175,196,"直流機のトルク"]],"M02":[["C",156,175,"直流機の端子電圧"],["C",136,156,"直流機の起電力"]],"M03":[["C",354,374,"変圧器の巻数比"]],"M04":[["C",410,426,"最大効率の条件"],["C",95,113,"銅損"]],"M05":[["C",390,410,"電圧変動率"]],"M06":[["C",212,234,"同期速度"],["C",234,252,"滑り"]],"M07":[["C",269,286,"二次入力の分かれ方"],["C",196,212,"軸の出力とトルク"]],"M08":[["C",538,558,"同期機の出力と負荷角"]],"M09":[["C",572,586,"短絡比"]],"M10":[["C",645,662,"整流の平均電圧"]],"M11":[["C",683,703,"巻上機の動力"]],"M12":[["C",758,776,"点光源の照度"],["C",776,791,"入射角と照度"]],"M13":[["C",840,859,"顕熱"]],"M14":[["C",904,922,"電気分解とファラデーの法則"]],"M15":[["C",922,937,"ブロック線図"]],"M16":[["C",986,1003,"論理演算"],["C",1003,1018,"2進数"],["E",216,251,"ド・モルガンの法則"]],"K09":[["C",586,607,"降圧チョッパ"],["C",607,628,"昇圧チョッパ"],["C",628,645,"昇降圧チョッパ"]],"K11":[["C",721,740,"はずみ車のエネルギー"]],"K12":[["C",805,823,"光束法の平均照度"]],"K14":[["C",859,874,"熱の伝わり方"]],"K16":[["C",337,354,"Y-Δ始動"]],"K20":[["C",1036,1053,"クロックと実行時間"]],"K45":[["C",156,175,"直流機の端子電圧"]],"K46":[["C",196,212,"軸の出力とトルク"]],"K48":[["C",286,304,"比例推移"],["C",304,320,"電圧とトルク"]],"K49":[["C",517,538,"同期機の電圧ベクトル"]],"K51":[["C",459,475,"巻線の抵抗と温度"]],"K52":[["C",374,390,"インピーダンスの換算"]],"K54":[["C",891,904,"ヒートポンプ"]],"K55":[["C",937,954,"周波数応答"]],"K57":[["C",823,840,"反射・透過と光束発散度"]],"K58":[["C",662,683,"位相制御"]],"L01":[["D",166,186,"絶縁耐力試験の電圧"]],"L02":[["D",147,166,"漏えい電流の限度"]],"L03":[["D",125,147,"B種接地抵抗"]],"L04":[["D",29,49,"需要率"],["D",49,66,"負荷率"],["D",66,87,"不等率"]],"L06":[["B",543,560,"短絡電流"],["B",968,986,"地絡電流（非接地）"]],"L14":[["D",166,186,"絶縁耐力試験の電圧"]],"L16":[["D",224,242,"電線の安全率"]],"K02":[["D",87,105,"電力量"]],"K06":[["D",204,224,"風圧荷重"]],"K13":[["D",242,261,"支線の張力"]],"K59":[["D",186,204,"試験の充電電流"]],"P_thermal_cycle":[["F",10,266,"熱サイクルと熱効率の向上"],["H",23,274,"火力発電所の全体像"],["H",1239,1356,"復水器"]],"P_boiler":[["H",274,466,"ボイラと付属設備"],["H",1619,1749,"保護装置"]],"P_combined":[["G",1165,1333,"ガスタービンとコンバインドサイクル"],["G",753,895,"環境対策"]],"P_thermal_misc":[["G",12,214,"タービン発電機と速度調定率"],["H",840,1024,"蒸気タービン"]],"P_hydro_plant":[["I",16,193,"水力発電の全体像"]],"P_bernoulli":[["I",1216,1329,"ベルヌーイの定理"]],"P_pumped":[["I",2214,2313,"揚水発電"]],"M_logic":[["E",113,134,"AND"],["E",134,154,"OR"],["E",154,191,"NOT・NAND・NOR"],["E",191,216,"XOR"],["E",251,280,"論理式を短くする"],["E",280,313,"タイムチャート"],["E",313,339,"半加算器"],["E",339,368,"フリップフロップ"],["E",368,399,"カウンタ"]],"M_flowchart":[["E",29,54,"2進数の読み方"],["E",54,79,"ふつうの数を2進数にする"],["E",79,113,"16進数"]]};
+const vbOn=x=>{ const u=VID[x[0]][1]; return !u||iso(today())<=u; };
+function vidBtns(k){ const l=(VMAP[k]||[]).filter(vbOn); if(!l.length) return ''; return '<div class="vbs">'+l.map(x=>{ const s=x[2]-x[1]; return `<button class="vb" data-v="${x[0]}" data-s="${x[1]}" data-e="${x[2]}">▶ 動く図解：${esc(x[3])}<small>${s<90?s+'秒':'約'+Math.round(s/60)+'分'}</small></button>`; }).join('')+'</div>'; }
+function vbStop(){ document.querySelectorAll('.vbf').forEach(x=>x.remove()); document.querySelectorAll('.vb.on').forEach(x=>x.classList.remove('on')); }
+document.addEventListener('click',e=>{ const t=e.target.closest&&e.target.closest('.vb'); if(!t) return; e.preventDefault(); const was=t.classList.contains('on'); vbStop(); if(was) return;
+  const id=VID[t.dataset.v][0], d=document.createElement('div'); d.className='vbf'; t.classList.add('on');
+  d.innerHTML=`<div class="vbw"><iframe src="https://www.youtube-nocookie.com/embed/${id}?start=${t.dataset.s}&end=${t.dataset.e}&autoplay=1&playsinline=1&rel=0" title="動く図解" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div><div class="legend">動画：あぶめりば【電験三種解説】（YouTube）　<a href="https://www.youtube.com/watch?v=${id}&t=${t.dataset.s}s" target="_blank" rel="noopener">映らないときはYouTubeで開く</a></div>`;
+  t.after(d); });
 /* ===== 公式テスト（穴うめ→全部組み立てる） =====
  FB[公式id]={b:[穴…], w:[[左辺, 右辺（部品を空白で区切る）, まぎらわしい部品]…]}
  穴は「正解|まちがい|まちがい|まちがい」。同じ文字が何回も出るときは、前後の文字ごと「前[[正解]]後」と書く。w がなく、穴が数字だけの公式は、③で数字を打ちこむ */
@@ -1998,6 +2010,7 @@ function zDraw(){ const o=Z.o, f=o.f, st=Z.st, done=Z.done, NM=['','① 1か所�
     if(!done&&o.mode==='num') h+=`<div class="zk n">${'789456123.0'.split('').map(c=>`<button class="zt" data-d="${c}">${c}</button>`).join('')}<button class="zt o" data-d="b">⌫</button></div>`; }
   if(done) h+=`<div class="verdict ${Z.ok?'ok':'ng'}">${Z.ok?(zg(f.id)[0]===4?'◎ この公式は完璧です':'正解'):'不正解'+(Z.re?'（このあともう一度出します）':'')}</div>`+(o.mode==='build'?`<div class="fform">${fmt(f.f)}</div>`:'');
   if(done||st<3) h+=f.unit?`<details class="more" ${done&&!Z.ok?'open':''}><summary>記号の意味</summary><div class="funit" style="margin-top:0">${fmt(f.unit)}</div></details>`:'';
+  if(done) h+=vidBtns(f.id);
   if(done) h+=`<details class="more" ${Z.ok?'':'open'}><summary>使う場面・例・なぜこの形か</summary>${fxHtml(f.id)}</details>`+(f.tip?`<div class="ftip">💡 <b>覚え方</b>　${fmt(f.tip)}</div>`:'');
   $('zCard').innerHTML=h; $('zGive').classList.toggle('hide',done); $('zMain').textContent=done?(Z.i+1<Z.q.length?'次へ':'結果を見る'):o.mode==='build'&&o.at<o.rows.length-1?'次の式へ':'答え合わせ'; $('zMain').disabled=!done&&(o.mode==='one'||(o.mode==='bank'&&o.v.includes(null))||(o.mode==='num'&&o.v.includes(''))||(o.mode==='build'&&!o.rows[o.at].v.length));
   const on=(q,fn)=>$('zCard').querySelectorAll(q).forEach(b=>b.onclick=()=>fn(b.dataset,b));
@@ -2033,7 +2046,7 @@ function renderSumm(){
   const top=k=>Object.entries(main[k]).sort((a,b)=>b[1]-a[1])[0][0];
   const qs=dropTwins(QUESTIONS.filter(q=>q.field===smF).sort((a,b)=>b.ps-a.ps));
   const ks=[...new Set(qs.map(q=>q.figKey))].filter(k=>TOPN[k]&&top(k)===smF);
-  let h=ks.length?'<h3 class="smh">要点</h3>'+ks.map(k=>`<details class="more"><summary>${esc(TOPN[k].t)}</summary><div class="expl topn">${fmt(TOPN[k].b)}</div></details>`).join(''):'';
+  let h=ks.length?'<h3 class="smh">要点</h3>'+ks.map(k=>`<details class="more"><summary>${esc(TOPN[k].t)}</summary><div class="expl topn">${fmt(TOPN[k].b)}</div>${vidBtns(k)}</details>`).join(''):'';
   h+=`<h3 class="smh">最短の解き方（優先度の高い順・${qs.length}問）</h3>`+qs.slice(0,smN).map(q=>{ const c=S.cards[q.id], mk=!c?'<span class="tag new">未着手</span>':(c.ng>c.ok?'<span class="tag due">苦手</span>':(c.lv>=3?'<span class="tag prio">定着</span>':'')); const x=splitExp(q.explanation), hk=secOf(q.explanation,'引っかけ'), ob=secOf(q.explanation,'覚え方');
     return `<details class="more"><summary>${esc(q.exam)} 問${esc(String(q.no))} ${mk}<div class="smq">${fmt(q.question.replace(/^\s*問\s*\d+\s*/,'').replace(/\s+/g,' ').slice(0,70))}…</div></summary><div class="quick">${headB(x.short)}</div>`+(hk?`<div class="expl"><h3>引っかけ</h3>${fmt(hk)}</div>`:'')+(ob?`<div class="expl"><h3>覚え方</h3>${fmt(ob)}</div>`:'')+`<button class="btn sec sm smgo" data-q="${q.id}" style="margin:8px 0 12px">この問題を解く</button></details>`; }).join('');
   if(qs.length>smN) h+=`<button class="btn sec sm" id="smMore">もっと見る（残り${qs.length-smN}問）</button>`;
